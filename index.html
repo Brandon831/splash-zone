@@ -4,11 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>The Little Lamb Who Felt Everything</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%91%3C/text%3E%3C/svg%3E">
+<title>Inspection tracker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Grandstander:wght@600;700;800&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
   --paper: #EEF1F4;
@@ -136,177 +135,9 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
   .meta { text-align: left; }
 }
 @media (prefers-reduced-motion: no-preference) { .bar span { transition: width .3s ease; } }
-
-/* ---------------------------------------------------------------- decoy front page */
-body.on-cover { background: #DCEFD0; }
-#cover {
-  color-scheme: light;
-  min-height: 100vh;
-  color: #2E2A4F;
-  font-family: "Literata", Georgia, "Times New Roman", serif;
-  font-size: 18px;
-  line-height: 1.6;
-  background: linear-gradient(#CFE8F5 0, #E6F3EC 42%, #DCEFD0 100%);
-}
-#cover h1, #cover h2, #cover .c-mark, #cover .c-btn, #cover .c-ages, #cover button, #cover .c-quote {
-  font-family: "Grandstander", "Trebuchet MS", system-ui, sans-serif;
-}
-#cover :focus-visible { outline: 3px solid #1F5FA8; outline-offset: 3px; }
-.c-pad { padding-left: clamp(20px, 6vw, 72px); padding-right: clamp(20px, 6vw, 72px); }
-.c-in { max-width: 1040px; margin: 0 auto; }
-.c-top { padding-top: 22px; padding-bottom: 6px; }
-.c-mark { font-weight: 700; font-size: 18px; }
-.c-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 24px 40px; padding-top: 20px; padding-bottom: 44px; }
-.c-ages { margin: 0; font-weight: 600; font-size: 17px; color: #4A4570; }
-.c-title { margin: .15em 0 .25em; font-weight: 800; font-size: clamp(40px, 7.2vw, 78px); line-height: 1.02; letter-spacing: -.01em; }
-.c-tag { margin: 0 0 18px; font-size: 21px; max-width: 30ch; }
-.c-btn { display: inline-block; background: #F7C948; color: #2E2A4F; padding: 12px 24px; border-radius: 999px; font-weight: 700; font-size: 18px; text-decoration: none; }
-.c-art { width: 100%; height: auto; display: block; }
-.c-feel { padding-top: 36px; padding-bottom: 44px; }
-#cover h2 { margin: 0 0 8px; font-weight: 700; font-size: clamp(28px, 4.5vw, 40px); line-height: 1.1; }
-.c-lead { max-width: 56ch; margin: 0; }
-.c-list { list-style: none; padding: 0; margin: 20px 0 0; max-width: 720px; }
-.c-list li { position: relative; padding: 14px 0 14px 46px; border-bottom: 1px solid rgba(46, 42, 79, .18); }
-.c-list li::before { content: ""; position: absolute; left: 0; top: 18px; width: 24px; height: 24px; border-radius: 50%; background: var(--dot); }
-.c-band-verse { background: #8DBF7A; padding-top: 48px; padding-bottom: 48px; }
-.c-quote { margin: 0; font-weight: 700; font-size: clamp(28px, 5vw, 48px); line-height: 1.15; max-width: 22ch; }
-.c-cite { margin: 10px 0 0; font-size: 16px; }
-.c-grown { padding-top: 44px; padding-bottom: 48px; }
-.c-grown p { max-width: 60ch; margin: 0 0 12px; }
-.c-signup { background: #2E2A4F; color: #FFFDF7; padding-top: 52px; padding-bottom: 56px; }
-.c-signup h2 { max-width: 20ch; }
-.c-signup p { margin: 0 0 18px; }
-.c-signup label { display: block; font-size: 16px; color: #D9D6EE; margin-bottom: 6px; }
-.c-row { display: flex; gap: 10px; flex-wrap: wrap; max-width: 560px; }
-.c-row input { flex: 1; min-width: 220px; padding: 14px 16px; font: inherit; font-size: 18px; border: 2px solid transparent; border-radius: 12px; background: #fff; color: #2E2A4F; }
-.c-row button { background: #F7C948; color: #2E2A4F; border: 0; padding: 14px 26px; border-radius: 999px; font-weight: 700; font-size: 18px; cursor: pointer; }
-.c-row button:disabled { opacity: .7; cursor: default; }
-.c-signup :focus-visible { outline-color: #F7C948; }
-.c-msg { min-height: 1.7em; margin: 12px 0 0 !important; color: #FFE9A8; }
-.c-foot { padding-top: 18px; padding-bottom: 28px; font-size: 14px; color: #4A4570; }
-@media (max-width: 760px) { .c-hero { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body class="on-cover">
-<div id="cover">
-  <div class="c-top c-pad"><div class="c-in"><span class="c-mark">The Little Lamb Books</span></div></div>
-
-  <section class="c-hero c-pad" style="max-width:1040px;margin:0 auto;">
-    <div>
-      <p class="c-ages">A picture book for ages 5 to 7</p>
-      <h1 class="c-title">The Little Lamb Who Felt Everything</h1>
-      <p class="c-tag">A gentle story about big feelings, and the Shepherd who always listens.</p>
-      <a class="c-btn" href="#list">Get a note when it’s ready</a>
-    </div>
-    <svg class="c-art" viewBox="0 0 520 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A little white lamb on a green hill, with a shepherd holding a staff beside it">
-  <g transform="translate(420 92)" stroke="#F7C948" stroke-width="6" stroke-linecap="round">
-    <line y1="-60" y2="-76"/>
-    <line y1="-60" y2="-76" transform="rotate(45)"/>
-    <line y1="-60" y2="-76" transform="rotate(90)"/>
-    <line y1="-60" y2="-76" transform="rotate(135)"/>
-    <line y1="-60" y2="-76" transform="rotate(180)"/>
-    <line y1="-60" y2="-76" transform="rotate(225)"/>
-    <line y1="-60" y2="-76" transform="rotate(270)"/>
-    <line y1="-60" y2="-76" transform="rotate(315)"/>
-  </g>
-  <circle cx="420" cy="92" r="44" fill="#F7C948"/>
-  <path d="M0 330 Q130 250 270 305 T520 290 L520 440 L0 440 Z" fill="#A8D18D"/>
-  <path d="M0 385 Q160 325 330 372 T520 352 L520 440 L0 440 Z" fill="#7FB36B"/>
-
-  <!-- feelings floating up from the lamb -->
-  <circle cx="122" cy="236" r="9" fill="#A998D8"/>
-  <circle cx="156" cy="258" r="13" fill="#F7C948"/>
-  <circle cx="196" cy="226" r="10" fill="#7FA7D9"/>
-  <circle cx="232" cy="256" r="12" fill="#E8705F"/>
-  <circle cx="208" cy="190" r="8" fill="#F2A9B8"/>
-
-  <!-- lamb -->
-  <ellipse cx="178" cy="394" rx="78" ry="8" fill="#2E2A4F" opacity=".12"/>
-  <g fill="#6B5A5A">
-    <rect x="142" y="358" width="10" height="30" rx="5"/>
-    <rect x="162" y="362" width="10" height="27" rx="5"/>
-    <rect x="192" y="362" width="10" height="27" rx="5"/>
-    <rect x="212" y="358" width="10" height="30" rx="5"/>
-  </g>
-  <g fill="#FFFDF7" stroke="#E4DCCB" stroke-width="2">
-    <circle cx="132" cy="336" r="26"/>
-    <circle cx="160" cy="316" r="34"/>
-    <circle cx="196" cy="322" r="34"/>
-    <circle cx="222" cy="344" r="26"/>
-    <circle cx="150" cy="354" r="28"/>
-    <circle cx="190" cy="356" r="28"/>
-  </g>
-  <g transform="rotate(-8 244 322)">
-    <ellipse cx="218" cy="302" rx="8" ry="15" fill="#6B5A5A" transform="rotate(-35 218 302)"/>
-    <ellipse cx="262" cy="306" rx="8" ry="15" fill="#6B5A5A" transform="rotate(35 262 306)"/>
-    <ellipse cx="242" cy="324" rx="24" ry="27" fill="#6B5A5A"/>
-    <circle cx="242" cy="300" r="13" fill="#FFFDF7" stroke="#E4DCCB" stroke-width="2"/>
-    <circle cx="234" cy="322" r="4.2" fill="#fff"/>
-    <circle cx="251" cy="322" r="4.2" fill="#fff"/>
-    <circle cx="235" cy="322.5" r="2" fill="#2E2A4F"/>
-    <circle cx="252" cy="322.5" r="2" fill="#2E2A4F"/>
-    <path d="M237 335 Q243 340 249 335" stroke="#2E2A4F" stroke-width="2" fill="none" stroke-linecap="round"/>
-  </g>
-
-  <!-- shepherd -->
-  <ellipse cx="386" cy="398" rx="42" ry="7" fill="#2E2A4F" opacity=".12"/>
-  <path d="M352 394 L362 276 Q382 262 402 276 L414 394 Z" fill="#4F6DB5"/>
-  <path d="M358 326 L406 326 L408 338 L356 338 Z" fill="#F2D58A"/>
-  <path d="M368 284 Q346 302 332 318" stroke="#4F6DB5" stroke-width="13" stroke-linecap="round" fill="none"/>
-  <circle cx="330" cy="320" r="7" fill="#E8B792"/>
-  <line x1="424" y1="226" x2="424" y2="396" stroke="#8C5A3C" stroke-width="6" stroke-linecap="round"/>
-  <path d="M424 228 Q424 202 446 202 Q464 202 464 222" stroke="#8C5A3C" stroke-width="6" stroke-linecap="round" fill="none"/>
-  <path d="M398 288 Q414 296 424 304" stroke="#4F6DB5" stroke-width="13" stroke-linecap="round" fill="none"/>
-  <circle cx="424" cy="304" r="7" fill="#E8B792"/>
-  <circle cx="382" cy="252" r="17" fill="#E8B792"/>
-  <path d="M363 254 Q363 230 382 230 Q401 230 401 254 Q392 244 382 244 Q372 244 363 254 Z" fill="#F4EAD5"/>
-  <path d="M364 245 Q382 236 400 245" stroke="#C9A24D" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <circle cx="376" cy="254" r="1.8" fill="#3B2F2F"/>
-  <circle cx="388" cy="254" r="1.8" fill="#3B2F2F"/>
-  <path d="M376 260 Q382 265 388 260" stroke="#8A5B44" stroke-width="2" fill="none" stroke-linecap="round"/>
-</svg>
-  </section>
-
-  <section class="c-feel c-pad"><div class="c-in">
-    <h2>Every feeling is a gift from God</h2>
-    <p class="c-lead">Little Lamb has a lot of feelings, and every one of them is welcome. Here is how the Shepherd helps with five of them.</p>
-    <ul class="c-list">
-      <li style="--dot:#F7C948"><strong>Glad.</strong> Little Lamb leaps for joy, and the Shepherd leaps right along.</li>
-      <li style="--dot:#7FA7D9"><strong>Sad.</strong> When the tears come, the Shepherd sits close and never hurries them away.</li>
-      <li style="--dot:#E8705F"><strong>Mad.</strong> Hot, stompy feelings can be told to God, then breathed out slow.</li>
-      <li style="--dot:#A998D8"><strong>Scared.</strong> In the dark valley, the Shepherd walks right beside.</li>
-      <li style="--dot:#F2A9B8"><strong>Lonely.</strong> Even far from the flock, Little Lamb is never far from the Shepherd.</li>
-    </ul>
-  </div></section>
-
-  <section class="c-band-verse c-pad"><div class="c-in">
-    <p class="c-quote">“I am fearfully and wonderfully made.”</p>
-    <p class="c-cite">Psalm 139:14, King James Version</p>
-  </div></section>
-
-  <section class="c-grown c-pad"><div class="c-in">
-    <h2>For the grown-ups</h2>
-    <p>Six-year-olds feel everything at full volume and are still learning the words for it. This read-aloud helps children name what they feel, know that God made them with those feelings on purpose, and find a few simple things to do next: breathe, tell someone, and pray.</p>
-    <p>Each story ends with a question to talk about together at bedtime.</p>
-  </div></section>
-
-  <section id="list" class="c-signup c-pad"><div class="c-in">
-    <h2>Be the first to hear when Little Lamb comes home</h2>
-    <p>Join the mailing list for news about the book.</p>
-    <form id="signup" novalidate>
-      <label for="keyinput">Email address</label>
-      <div class="c-row">
-        <input id="keyinput" name="email" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@example.com">
-        <button id="connect" type="submit">Sign me up</button>
-      </div>
-      <p id="coverMsg" class="c-msg" role="status" aria-live="polite"></p>
-    </form>
-  </div></section>
-
-  <footer class="c-foot c-pad"><div class="c-in">Illustrations shown are early sketches.</div></footer>
-</div>
-
-<div id="dash" class="hidden">
+<body>
 <div id="band" class="band"><span class="state">Loading</span></div>
 <div class="page">
   <header>
@@ -314,10 +145,18 @@ body.on-cover { background: #DCEFD0; }
       <h1>Inspection tracker</h1>
       <p class="sub">Completed inspections, response times, and how much of each shift the tracker was watching.</p>
     </div>
-    <div class="meta"><span id="updated">Not loaded yet</span><button id="refresh" class="link" type="button">Refresh</button><button id="signout" class="link" type="button">Lock</button></div>
+    <div class="meta"><span id="updated">Not loaded yet</span><button id="refresh" class="link" type="button">Refresh</button><button id="signout" class="link hidden" type="button">Change key</button></div>
   </header>
 
   <div id="banner" class="banner hidden" role="alert"></div>
+
+  <section id="gate" class="gate hidden">
+    <h2>Enter the access key</h2>
+    <p class="note" id="gateNote">Ask the person who set up the tracker for the key. It is saved in this browser only.</p>
+    <input id="keyinput" type="password" autocomplete="off" placeholder="Access key" aria-label="Access key">
+    <button id="connect" class="go" type="button">Open tracker</button>
+    <p id="gateErr" class="err hidden"></p>
+  </section>
 
   <main id="app" class="hidden">
     <div class="tabs" role="tablist">
@@ -335,7 +174,6 @@ body.on-cover { background: #DCEFD0; }
     <section id="view-matrix" class="hidden"></section>
     <section id="view-coverage" class="hidden"></section>
   </main>
-</div>
 </div>
 
 <script>
@@ -362,7 +200,7 @@ body.on-cover { background: #DCEFD0; }
   };
   var LIVE_MS = 5 * 60000;   // a heartbeat this recent counts as "tracking now"
   var GAP_MS = 5 * 60000;    // interruptions longer than this count as gaps
-  var KEY_STORE = "insp_dash_read_key_v1"; // kept for this browser tab only
+  var KEY_STORE = "insp_dash_read_key_v1";
 
   var WINDOWS = [
     { id: "shift", label: "This shift day" },
@@ -381,9 +219,9 @@ body.on-cover { background: #DCEFD0; }
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  function getKey() { try { return sessionStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
+  function getKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
   function setKey(k) {
-    try { if (k) sessionStorage.setItem(KEY_STORE, k); else sessionStorage.removeItem(KEY_STORE); } catch (e) {}
+    try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) {}
   }
   function configured() {
     return CONFIG.ENDPOINT_URL.indexOf("https://") === 0 && CONFIG.ENDPOINT_URL.indexOf("PASTE_") === -1;
@@ -444,9 +282,9 @@ body.on-cover { background: #DCEFD0; }
   }
 
   function load() {
-    if (!configured()) { showCover("error"); return; }
+    if (!configured()) { showGate("This page isn’t connected yet. Set ENDPOINT_URL at the top of the script in index.html."); return; }
     var key = getKey();
-    if (!key) { showCover(""); return; }
+    if (!key) { showGate(""); return; }
     $("refresh").disabled = true;
     $("refresh").textContent = "Refreshing";
     var url = CONFIG.ENDPOINT_URL + (CONFIG.ENDPOINT_URL.indexOf("?") > -1 ? "&" : "?") +
@@ -456,7 +294,7 @@ body.on-cover { background: #DCEFD0; }
       return res.json();
     }).then(function (out) {
       if (!out.ok) {
-        if (out.error === "bad key") { setKey(""); showCover("closed"); return; }
+        if (out.error === "bad key") { setKey(""); showGate("That key wasn’t accepted. Check it and try again.", true); return; }
         throw new Error(out.error || "the data source returned an error");
       }
       state.data = normalize(out);
@@ -465,8 +303,8 @@ body.on-cover { background: #DCEFD0; }
       showApp();
       render();
     }).catch(function (err) {
-      if (!state.data) { setKey(""); showCover("error"); return; }
-      state.error = "Couldn’t load the latest data (" + err.message + "). Showing what was loaded earlier.";
+      state.error = "Couldn’t load the latest data (" + err.message + "). " + (state.data ? "Showing what was loaded earlier." : "Check your connection and refresh.");
+      if (getKey()) { showApp(); }
       render();
     }).finally(function () {
       $("refresh").disabled = false;
@@ -552,23 +390,19 @@ body.on-cover { background: #DCEFD0; }
   }
 
   // ---------------------------------------------------------------- rendering
-  var COVER_MSG = {
-    empty: "Please enter your email address.",
-    closed: "Thank you for your interest! The mailing list isn’t open just yet. Please check back soon.",
-    error: "Something went wrong. Please try again in a moment."
-  };
-  function showCover(kind) {
-    $("dash").classList.add("hidden");
-    $("cover").classList.remove("hidden");
-    document.body.classList.add("on-cover");
-    $("coverMsg").textContent = COVER_MSG[kind] || "";
-    $("connect").disabled = false;
-    $("connect").textContent = "Sign me up";
+  function showGate(msg, isErr) {
+    $("app").classList.add("hidden");
+    $("gate").classList.remove("hidden");
+    $("signout").classList.add("hidden");
+    var e = $("gateErr");
+    if (msg) { e.textContent = msg; e.classList.remove("hidden"); } else { e.classList.add("hidden"); }
+    renderBand(null);
+    $("updated").textContent = "Not connected";
   }
   function showApp() {
-    $("cover").classList.add("hidden");
-    $("dash").classList.remove("hidden");
-    document.body.classList.remove("on-cover");
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("signout").classList.remove("hidden");
   }
 
   function renderBand(now) {
@@ -735,20 +569,16 @@ body.on-cover { background: #DCEFD0; }
     if (w) { state.win = w.getAttribute("data-win"); render(); return; }
   });
   $("refresh").addEventListener("click", load);
-  $("signout").addEventListener("click", function () { setKey(""); state.data = null; showCover(""); });
-  function connect(ev) {
-    ev.preventDefault();
+  $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
+  function connect() {
     var v = $("keyinput").value.trim();
-    if (!v) { showCover("empty"); return; }
-    $("keyinput").value = "";
-    // A real email address is never sent anywhere.
-    if (v.indexOf("@") !== -1) { showCover("closed"); return; }
+    if (!v) return;
     setKey(v);
-    $("connect").disabled = true;
-    $("connect").textContent = "Signing up…";
+    $("keyinput").value = "";
     load();
   }
-  $("signup").addEventListener("submit", connect);
+  $("connect").addEventListener("click", connect);
+  $("keyinput").addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
 
   setInterval(function () { if (!document.hidden && getKey() && configured()) load(); }, CONFIG.REFRESH_SEC * 1000);
   document.addEventListener("visibilitychange", function () {
