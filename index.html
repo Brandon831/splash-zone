@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Inspection tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #EEF1F4;
+  --ink: #14202E;
+  --steel: #566678;
+  --rule: #CBD3DB;
+  --signal: #1F5FA8;
+  --good: #1E8A4C;
+  --good-soft: #D5EBDD;
+  --bad: #C62828;
+  --bad-soft: #F6D6D3;
+  --track: #DDE3E9;
+  --heat: 31, 95, 168;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10161D;
+    --ink: #E6EBF0;
+    --steel: #9AA9B8;
+    --rule: #2B3744;
+    --signal: #6FA8E6;
+    --good: #4CC38A;
+    --good-soft: #1B3A2A;
+    --bad: #FF7B72;
+    --bad-soft: #4A2327;
+    --track: #232D38;
+    --heat: 111, 168, 230;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.hidden { display: none !important; }
+.page { max-width: 1040px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 72px; }
+
+/* tracking-state band: the one loud element */
+.band {
+  margin: 0 calc(-1 * clamp(16px, 4vw, 48px));
+  padding: 14px clamp(16px, 4vw, 48px);
+  background: var(--track);
+  color: var(--ink);
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px;
+}
+.band.on { background: var(--good); color: #fff; }
+.band.off { background: var(--bad); color: #fff; }
+.band .state { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .01em; }
+.band .detail { font-size: 15px; }
+.band button { color: inherit; }
+
+header { padding: 28px 0 8px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; }
+h1 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: clamp(30px, 5vw, 44px); line-height: 1.05; margin: 0; letter-spacing: -.005em; }
+.sub { margin: 6px 0 0; color: var(--steel); font-size: 15px; max-width: 52ch; }
+.meta { font-size: 13px; color: var(--steel); text-align: right; }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration: underline; font-size: 13px; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+.banner { margin: 16px 0 0; padding: 10px 14px; border-left: 4px solid var(--bad); background: var(--bad-soft); font-size: 15px; }
+
+/* tabs + window picker */
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--ink); margin-top: 24px; flex-wrap: wrap; }
+.tab { background: none; border: 0; padding: 10px 16px; font-weight: 600; font-size: 16px; color: var(--steel); border-bottom: 4px solid transparent; margin-bottom: -2px; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.picker { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 20px 0 4px; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 7px 14px; font-weight: 500; font-size: 15px; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.winlabel { color: var(--steel); font-size: 14px; }
+
+/* totals */
+.totals { display: flex; flex-wrap: wrap; gap: 8px 56px; margin: 24px 0 8px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.total .n { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: clamp(44px, 8vw, 68px); line-height: 1; font-variant-numeric: tabular-nums; }
+.total .n small { font-size: .38em; font-weight: 600; color: var(--steel); margin-left: 4px; }
+.total .l { color: var(--steel); font-size: 15px; margin-top: 2px; }
+
+h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 24px; margin: 32px 0 6px; }
+.note { color: var(--steel); font-size: 14px; margin: 0 0 12px; max-width: 70ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 48px; }
+.scroll { overflow-x: auto; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; color: var(--steel); font-size: 14px; padding: 6px 10px 6px 0; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th.num, td.num { text-align: right; padding-right: 0; padding-left: 12px; }
+td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.2; }
+.barcell { width: 38%; min-width: 80px; }
+.bar { height: 12px; background: var(--track); }
+.bar span { display: block; height: 100%; background: var(--signal); }
+.empty { color: var(--steel); padding: 14px 0; }
+.hm td.cell { text-align: center; min-width: 54px; padding: 8px 6px; border-left: 1px solid var(--rule); }
+.hm th.c { text-align: center; white-space: normal; min-width: 70px; border-left: 1px solid var(--rule); padding: 6px; }
+
+/* coverage strips */
+.day { display: grid; grid-template-columns: 92px 1fr 54px 56px 76px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.day.head { color: var(--steel); font-size: 14px; font-weight: 600; border-bottom: 1.5px solid var(--ink); padding: 6px 0; }
+.day .num { text-align: right; }
+.strip { position: relative; height: 20px; background: var(--track); border-radius: 2px; overflow: hidden; }
+.strip .elapsed { position: absolute; top: 0; bottom: 0; background: var(--bad-soft); border-top: 2px solid var(--bad); border-bottom: 2px solid var(--bad); }
+.strip .ok { position: absolute; top: 0; bottom: 0; background: var(--good); }
+.pct { font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.live-row td { background: var(--good-soft); }
+.down-bad { background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+
+/* key gate */
+.gate { max-width: 460px; margin: 56px 0; }
+.gate h2 { margin-top: 0; }
+.gate input { width: 100%; font: inherit; padding: 10px 12px; margin: 10px 0; border: 1.5px solid var(--ink); border-radius: 3px; background: transparent; color: var(--ink); }
+.gate .go { background: var(--ink); color: var(--paper); border: 0; padding: 10px 20px; font-weight: 600; border-radius: 3px; }
+.gate .err { color: var(--bad); margin: 6px 0 0; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .day { grid-template-columns: 70px 1fr 48px; }
+  .day .hide-sm { display: none; }
+  .meta { text-align: left; }
+}
+@media (prefers-reduced-motion: no-preference) { .bar span { transition: width .3s ease; } }
+</style>
+</head>
+<body>
+<div id="band" class="band"><span class="state">Loading</span></div>
+<div class="page">
+  <header>
+    <div>
+      <h1>Inspection tracker</h1>
+      <p class="sub">Completed inspections, response times, and how much of each shift the tracker was watching.</p>
+    </div>
+    <div class="meta"><span id="updated">Not loaded yet</span><button id="refresh" class="link" type="button">Refresh</button><button id="signout" class="link hidden" type="button">Change key</button></div>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <section id="gate" class="gate hidden">
+    <h2>Enter the access key</h2>
+    <p class="note" id="gateNote">Ask the person who set up the tracker for the key. It is saved in this browser only.</p>
+    <input id="keyinput" type="password" autocomplete="off" placeholder="Access key" aria-label="Access key">
+    <button id="connect" class="go" type="button">Open tracker</button>
+    <p id="gateErr" class="err hidden"></p>
+  </section>
+
+  <main id="app" class="hidden">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button class="tab" role="tab" data-tab="matrix" aria-selected="false">Inspector by work center</button>
+      <button class="tab" role="tab" data-tab="coverage" aria-selected="false">Tracking coverage</button>
+    </div>
+
+    <div id="picker" class="picker">
+      <div class="seg" id="seg" role="group" aria-label="Time window"></div>
+      <span class="winlabel" id="winlabel"></span>
+    </div>
+
+    <section id="view-overview"></section>
+    <section id="view-matrix" class="hidden"></section>
+    <section id="view-coverage" class="hidden"></section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- config
+  // Set ENDPOINT_URL once, before publishing: the Apps Script web app URL
+  // (the same one the collector posts to). It is not a secret by itself; the
+  // data is only returned when the access key is supplied.
+  var CONFIG = {
+    ENDPOINT_URL: "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE",
+    DAYS: 120,         // how much history to load
+    REFRESH_SEC: 120   // auto-refresh interval while the page is open
+  };
+
+  // Shift windows, minutes from each date's midnight (end > 1440 spills into the
+  // next morning). Keys: 1 = Monday ... 7 = Sunday. Must match SHIFT_SCHEDULE in
+  // the Apps Script. Evaluated in the viewer's browser time zone.
+  var SHIFT_SCHEDULE = {
+    1: { start: 420, end: 1680 }, 2: { start: 420, end: 1680 },
+    3: { start: 420, end: 1680 }, 4: { start: 420, end: 1680 },
+    5: { start: 360, end: 1110 }, 6: { start: 360, end: 1110 }, 7: { start: 360, end: 1110 }
+  };
+  var LIVE_MS = 5 * 60000;   // a heartbeat this recent counts as "tracking now"
+  var GAP_MS = 5 * 60000;    // interruptions longer than this count as gaps
+  var KEY_STORE = "insp_dash_read_key_v1";
+
+  var WINDOWS = [
+    { id: "shift", label: "This shift day" },
+    { id: "7", label: "7 days", days: 7 },
+    { id: "30", label: "30 days", days: 30 },
+    { id: "90", label: "90 days", days: 90 }
+  ];
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  var state = { data: null, tab: "overview", win: "shift", error: "", loadedAt: null };
+
+  // ---------------------------------------------------------------- helpers
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function getKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
+  function setKey(k) {
+    try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) {}
+  }
+  function configured() {
+    return CONFIG.ENDPOINT_URL.indexOf("https://") === 0 && CONFIG.ENDPOINT_URL.indexOf("PASTE_") === -1;
+  }
+  function niceName(label) {
+    var s = String(label);
+    if (s.indexOf("@") === -1) return s;
+    return s.split("@")[0].split(/[._-]/).filter(Boolean).map(function (p) {
+      return p.charAt(0).toUpperCase() + p.slice(1);
+    }).join(" ");
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmtDay(d) { return DOW[d.getDay()] + " " + pad(d.getMonth() + 1) + "/" + pad(d.getDate()); }
+  function fmtTime(d) { return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function fmtDateTime(d) { return fmtDay(d) + " " + fmtTime(d); }
+  function dur(min) {
+    if (min == null) return "";
+    if (min < 60) return min + " min";
+    return Math.floor(min / 60) + " h " + (min % 60) + " min";
+  }
+  function mmss(sec) { return Math.floor(sec / 60) + ":" + pad(sec % 60); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  // ---------------------------------------------------------------- shift windows
+  function windowFor(day) {
+    var iso = ((day.getDay() + 6) % 7) + 1;
+    var w = SHIFT_SCHEDULE[iso];
+    var y = day.getFullYear(), m = day.getMonth(), d = day.getDate();
+    // constructing from components keeps DST days correct
+    return { start: new Date(y, m, d, 0, w.start).getTime(), end: new Date(y, m, d, 0, w.end).getTime() };
+  }
+  function shiftDayStart(now) {
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    var t = windowFor(today);
+    return t.start <= now.getTime() ? t.start : windowFor(yest).start;
+  }
+  function windowStart(now) {
+    if (state.win === "shift") return shiftDayStart(now);
+    var w = WINDOWS.filter(function (x) { return x.id === state.win; })[0];
+    return now.getTime() - w.days * 86400000;
+  }
+
+  // ---------------------------------------------------------------- data
+  function normalize(out) {
+    var log = (out.log || []).map(function (r) {
+      return {
+        ts: new Date(r.ts),
+        inspector: String(r.inspector || "").toLowerCase(),
+        workCenter: String(r.workCenter || "") || "(unknown)",
+        responseSec: typeof r.responseSec === "number" ? r.responseSec : null
+      };
+    }).filter(function (r) { return !isNaN(r.ts.getTime()) && r.inspector; });
+    var uptime = (out.uptime || []).map(function (u) {
+      return { watcher: String(u.watcher || ""), start: new Date(u.start), last: new Date(u.last), downMin: typeof u.downMin === "number" ? u.downMin : null };
+    }).filter(function (u) { return !isNaN(u.start.getTime()) && !isNaN(u.last.getTime()); });
+    return { log: log, uptime: uptime, generated: new Date(out.generated) };
+  }
+
+  function load() {
+    if (!configured()) { showGate("This page isn’t connected yet. Set ENDPOINT_URL at the top of the script in index.html."); return; }
+    var key = getKey();
+    if (!key) { showGate(""); return; }
+    $("refresh").disabled = true;
+    $("refresh").textContent = "Refreshing";
+    var url = CONFIG.ENDPOINT_URL + (CONFIG.ENDPOINT_URL.indexOf("?") > -1 ? "&" : "?") +
+      "action=data&days=" + CONFIG.DAYS + "&key=" + encodeURIComponent(key);
+    fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("the server answered " + res.status);
+      return res.json();
+    }).then(function (out) {
+      if (!out.ok) {
+        if (out.error === "bad key") { setKey(""); showGate("That key wasn’t accepted. Check it and try again.", true); return; }
+        throw new Error(out.error || "the data source returned an error");
+      }
+      state.data = normalize(out);
+      state.loadedAt = new Date();
+      state.error = "";
+      showApp();
+      render();
+    }).catch(function (err) {
+      state.error = "Couldn’t load the latest data (" + err.message + "). " + (state.data ? "Showing what was loaded earlier." : "Check your connection and refresh.");
+      if (getKey()) { showApp(); }
+      render();
+    }).finally(function () {
+      $("refresh").disabled = false;
+      $("refresh").textContent = "Refresh";
+    });
+  }
+
+  // ---------------------------------------------------------------- aggregation
+  function aggregate(rows, keyFn) {
+    var m = {};
+    rows.forEach(function (r) {
+      var k = keyFn(r);
+      var a = m[k] || (m[k] = { key: k, n: 0, sum: 0, cnt: 0 });
+      a.n++;
+      if (r.responseSec != null) { a.sum += r.responseSec; a.cnt++; }
+    });
+    return Object.keys(m).map(function (k) {
+      var a = m[k];
+      a.avg = a.cnt ? Math.round(a.sum / a.cnt) : null;
+      return a;
+    }).sort(function (a, b) { return b.n - a.n || a.key.localeCompare(b.key); });
+  }
+  function inWindow(now) {
+    var start = windowStart(now);
+    return state.data.log.filter(function (r) { return r.ts.getTime() >= start; });
+  }
+
+  function mergeIntervals(segs, ws, we) {
+    var clipped = [];
+    segs.forEach(function (s) {
+      var a = Math.max(s[0], ws), b = Math.min(s[1], we);
+      if (b > a) clipped.push([a, b]);
+    });
+    clipped.sort(function (x, y) { return x[0] - y[0]; });
+    var merged = [];
+    clipped.forEach(function (c) {
+      var last = merged[merged.length - 1];
+      if (last && c[0] <= last[1]) last[1] = Math.max(last[1], c[1]);
+      else merged.push([c[0], c[1]]);
+    });
+    return merged;
+  }
+
+  function coverageDays(now) {
+    var segs = state.data.uptime.map(function (u) { return [u.start.getTime(), u.last.getTime()]; })
+      .filter(function (s) { return s[1] >= s[0]; });
+    var firstSeen = segs.length ? Math.min.apply(null, segs.map(function (s) { return s[0]; })) : Infinity;
+    var rows = [];
+    for (var d = 0; d < 14; d++) {
+      var day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d);
+      var w = windowFor(day);
+      var merged = mergeIntervals(segs, w.start, w.end);
+      var union = merged.reduce(function (s, m) { return s + m[1] - m[0]; }, 0);
+      var gaps = 0, longest = 0;
+      for (var i = 1; i < merged.length; i++) {
+        var g = merged[i][0] - merged[i - 1][1];
+        if (g > GAP_MS) gaps++;
+        if (g > longest) longest = g;
+      }
+      // measure only the part of the window that has happened and that the
+      // tracker existed for
+      var effStart = Math.max(w.start, firstSeen);
+      var effEnd = Math.min(now.getTime(), w.end);
+      var expected = Math.max(0, effEnd - effStart);
+      rows.push({
+        day: day, w: w, merged: merged, union: union, gaps: gaps,
+        longestMin: Math.round(longest / 60000),
+        effStart: effStart, effEnd: effEnd, expected: expected,
+        pct: expected > 0 ? Math.min(1, union / expected) : null
+      });
+    }
+    return rows;
+  }
+
+  function liveInfo(now) {
+    var cutoff = now.getTime() - LIVE_MS;
+    var names = {}, lastSeen = 0;
+    state.data.uptime.forEach(function (u) {
+      if (u.last.getTime() > lastSeen) lastSeen = u.last.getTime();
+      if (u.last.getTime() >= cutoff) names[u.watcher] = true;
+    });
+    return { count: Object.keys(names).length, lastSeen: lastSeen };
+  }
+
+  // ---------------------------------------------------------------- rendering
+  function showGate(msg, isErr) {
+    $("app").classList.add("hidden");
+    $("gate").classList.remove("hidden");
+    $("signout").classList.add("hidden");
+    var e = $("gateErr");
+    if (msg) { e.textContent = msg; e.classList.remove("hidden"); } else { e.classList.add("hidden"); }
+    renderBand(null);
+    $("updated").textContent = "Not connected";
+  }
+  function showApp() {
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("signout").classList.remove("hidden");
+  }
+
+  function renderBand(now) {
+    var band = $("band");
+    if (!state.data) {
+      band.className = "band";
+      band.innerHTML = '<span class="state">Tracker</span><span class="detail">Waiting for data</span>';
+      return;
+    }
+    var info = liveInfo(now);
+    if (info.count > 0) {
+      band.className = "band on";
+      band.innerHTML = '<span class="state">Tracking now</span><span class="detail">' + plural(info.count, "watcher is", "watchers are") + ' reporting</span>';
+    } else {
+      band.className = "band off";
+      var since = info.lastSeen ? "Last heard from a watcher " + fmtDateTime(new Date(info.lastSeen)) : "No watcher has reported yet";
+      band.innerHTML = '<span class="state">Not tracking</span><span class="detail">' + esc(since) + '. Inspections finishing now are not being counted.</span>';
+    }
+  }
+
+  function render() {
+    var now = new Date();
+    var banner = $("banner");
+    if (state.error) { banner.textContent = state.error; banner.classList.remove("hidden"); } else { banner.classList.add("hidden"); }
+    if (!state.data) return;
+    renderBand(now);
+    $("updated").textContent = "Updated " + fmtTime(state.loadedAt);
+
+    // tabs
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
+      t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === state.tab));
+    });
+    ["overview", "matrix", "coverage"].forEach(function (id) {
+      $("view-" + id).classList.toggle("hidden", id !== state.tab);
+    });
+    $("picker").classList.toggle("hidden", state.tab === "coverage");
+
+    // window picker
+    $("seg").innerHTML = WINDOWS.map(function (w) {
+      return '<button type="button" data-win="' + w.id + '" aria-pressed="' + (w.id === state.win) + '">' + esc(w.label) + '</button>';
+    }).join("");
+    var start = windowStart(now);
+    $("winlabel").textContent = state.win === "shift"
+      ? "Since " + fmtDateTime(new Date(start)) + ", when the current shift day began"
+      : "Since " + fmtDateTime(new Date(start));
+
+    if (state.tab === "overview") renderOverview(now);
+    else if (state.tab === "matrix") renderMatrix(now);
+    else renderCoverage(now);
+  }
+
+  function respCell(avg) {
+    if (avg == null) return '<span class="sub2">no data</span>';
+    return avg + " s" + '<span class="sub2">' + mmss(avg) + "</span>";
+  }
+
+  function listTable(items, label, person) {
+    if (!items.length) return '<p class="empty">No completed inspections in this window yet.</p>';
+    var max = items[0].n;
+    return '<div class="scroll"><table><thead><tr><th>' + label + '</th><th></th><th class="num">Done</th><th class="num">Avg response</th></tr></thead><tbody>' +
+      items.map(function (it) {
+        var name = person ? niceName(it.key) : it.key;
+        var sub = person ? '<span class="sub2">' + esc(it.key) + "</span>" : "";
+        return "<tr><td>" + esc(name) + sub + '</td><td class="barcell"><div class="bar"><span style="width:' + (max ? (it.n / max) * 100 : 0) + '%"></span></div></td>' +
+          '<td class="num"><strong>' + it.n + '</strong></td><td class="num">' + respCell(it.avg) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function renderOverview(now) {
+    var rows = inWindow(now);
+    var byInsp = aggregate(rows, function (r) { return r.inspector; });
+    var byWc = aggregate(rows, function (r) { return r.workCenter; });
+    var timed = rows.filter(function (r) { return r.responseSec != null; });
+    var avg = timed.length ? Math.round(timed.reduce(function (s, r) { return s + r.responseSec; }, 0) / timed.length) : null;
+    $("view-overview").innerHTML =
+      '<div class="totals">' +
+        '<div class="total"><div class="n">' + rows.length + '</div><div class="l">inspections completed</div></div>' +
+        '<div class="total"><div class="n">' + byInsp.length + '</div><div class="l">' + (byInsp.length === 1 ? "inspector" : "inspectors") + ' with completions</div></div>' +
+        '<div class="total"><div class="n">' + (avg == null ? "–" : avg + "<small>s</small>") + '</div><div class="l">average response' + (avg == null ? "" : ", " + mmss(avg) + " from request to start") + "</div></div>" +
+      "</div>" +
+      '<div class="cols"><div><h2>By inspector</h2>' + listTable(byInsp, "Inspector", true) + "</div>" +
+      '<div><h2>By work center</h2>' + listTable(byWc, "Work center", false) + "</div></div>";
+  }
+
+  function renderMatrix(now) {
+    var rows = inWindow(now);
+    if (!rows.length) { $("view-matrix").innerHTML = '<p class="empty">No completed inspections in this window yet.</p>'; return; }
+    var insps = aggregate(rows, function (r) { return r.inspector; });
+    var wcs = aggregate(rows, function (r) { return r.workCenter; });
+    var cells = {}, maxCell = 1;
+    rows.forEach(function (r) {
+      var k = r.inspector + "\u0001" + r.workCenter;
+      cells[k] = (cells[k] || 0) + 1;
+      if (cells[k] > maxCell) maxCell = cells[k];
+    });
+    var html = '<h2>Who covered which work center</h2><p class="note">Each cell is the number of completed inspections by that inspector at that work center. A blank cell means none in this window.</p>' +
+      '<div class="scroll"><table class="hm"><thead><tr><th>Inspector</th>' +
+      wcs.map(function (w) { return '<th class="c">' + esc(w.key) + "</th>"; }).join("") + '<th class="num">Total</th></tr></thead><tbody>';
+    insps.forEach(function (i) {
+      html += "<tr><td>" + esc(niceName(i.key)) + "</td>";
+      wcs.forEach(function (w) {
+        var n = cells[i.key + "\u0001" + w.key] || 0;
+        html += n ? '<td class="cell" style="background:rgba(var(--heat),' + (0.1 + 0.5 * (n / maxCell)).toFixed(2) + ')"><strong>' + n + "</strong></td>" : '<td class="cell"></td>';
+      });
+      html += '<td class="num"><strong>' + i.n + "</strong></td></tr>";
+    });
+    html += '<tr><td><strong>Total</strong></td>' + wcs.map(function (w) { return '<td class="cell"><strong>' + w.n + "</strong></td>"; }).join("") +
+      '<td class="num"><strong>' + rows.length + "</strong></td></tr></tbody></table></div>";
+    $("view-matrix").innerHTML = html;
+  }
+
+  function stripHTML(c) {
+    var span = c.w.end - c.w.start;
+    function pct(t) { return Math.max(0, Math.min(100, ((t - c.w.start) / span) * 100)); }
+    var html = '<div class="strip">';
+    if (c.expected > 0) {
+      html += '<div class="elapsed" style="left:' + pct(c.effStart) + "%;width:" + (pct(c.effEnd) - pct(c.effStart)) + '%"></div>';
+    }
+    c.merged.forEach(function (m) {
+      html += '<div class="ok" style="left:' + pct(m[0]) + "%;width:" + Math.max(0.3, pct(m[1]) - pct(m[0])) + '%"></div>';
+    });
+    return html + "</div>";
+  }
+
+  function renderCoverage(now) {
+    var days = coverageDays(now);
+    var html = '<h2>Last 14 shift days</h2>' +
+      '<p class="note">Each strip spans one shift day (Mon to Thu 7:00 AM until 4:00 AM the next morning, Fri to Sun 6:00 AM to 6:30 PM). Green means a watcher was reporting. Red means the tracker was blind and inspections finishing then were missed.</p>' +
+      '<div class="day head"><span>Day</span><span>Shift window</span><span class="num">Covered</span><span class="num hide-sm">Gaps</span><span class="num hide-sm">Longest</span></div>';
+    days.forEach(function (c) {
+      var pctTxt;
+      if (c.pct != null) pctTxt = Math.round(c.pct * 100) + "%";
+      else if (now.getTime() < c.w.start) pctTxt = '<span class="sub2">not started</span>';
+      else pctTxt = '<span class="sub2">before tracking</span>';
+      var longTxt = c.longestMin ? (c.longestMin >= 30 ? '<span class="bad">' + c.longestMin + " min</span>" : c.longestMin + " min") : "";
+      html += '<div class="day"><span>' + esc(fmtDay(c.day)) + "</span>" + stripHTML(c) +
+        '<span class="num pct">' + pctTxt + '</span><span class="num hide-sm">' + (c.gaps || "") + '</span><span class="num hide-sm">' + longTxt + "</span></div>";
+    });
+
+    var cutoff = now.getTime() - LIVE_MS;
+    var sessions = state.data.uptime.slice().sort(function (a, b) { return b.start - a.start; }).slice(0, 15);
+    html += '<h2>Recent watcher sessions</h2><p class="note">A session is one unbroken stretch of a watcher reporting. “Down before” is how long that watcher was silent before the session started. Ten minutes or more is flagged.</p>';
+    if (!sessions.length) {
+      html += '<p class="empty">No watcher has reported yet. Open the board on a machine with the collector installed.</p>';
+    } else {
+      html += '<div class="scroll"><table><thead><tr><th>Watcher</th><th>Started</th><th>Last heard</th><th class="num">Ran for</th><th class="num">Down before</th></tr></thead><tbody>' +
+        sessions.map(function (s) {
+          var live = s.last.getTime() >= cutoff;
+          var ran = Math.round((s.last - s.start) / 60000);
+          var down = s.downMin == null ? '<span class="sub2">first session</span>' : dur(s.downMin);
+          var downCls = s.downMin != null && s.downMin >= 10 ? " down-bad" : "";
+          return "<tr" + (live ? ' class="live-row"' : "") + "><td>" + esc(s.watcher) + (live ? '<span class="sub2">reporting now</span>' : "") + "</td><td>" + esc(fmtDateTime(s.start)) + "</td><td>" + esc(fmtDateTime(s.last)) +
+            '</td><td class="num">' + dur(ran) + '</td><td class="num' + downCls + '">' + down + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    $("view-coverage").innerHTML = html;
+  }
+
+  // ---------------------------------------------------------------- events
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-tab]");
+    if (t) { state.tab = t.getAttribute("data-tab"); render(); return; }
+    var w = ev.target.closest("[data-win]");
+    if (w) { state.win = w.getAttribute("data-win"); render(); return; }
+  });
+  $("refresh").addEventListener("click", load);
+  $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
+  function connect() {
+    var v = $("keyinput").value.trim();
+    if (!v) return;
+    setKey(v);
+    $("keyinput").value = "";
+    load();
+  }
+  $("connect").addEventListener("click", connect);
+  $("keyinput").addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
+
+  setInterval(function () { if (!document.hidden && getKey() && configured()) load(); }, CONFIG.REFRESH_SEC * 1000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && state.loadedAt && Date.now() - state.loadedAt.getTime() > 60000) load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
