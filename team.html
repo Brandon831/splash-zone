@@ -104,6 +104,9 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 .chart .bar.s-out { fill: var(--s-out); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 14px; color: var(--steel); }
 .lg { display: inline-flex; align-items: center; gap: 7px; }
+.toggles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.chart .line.s-1st { stroke: var(--s-1st); } .chart .line.s-2nd { stroke: var(--s-2nd); } .chart .line.s-3rd { stroke: var(--s-3rd); }
+.chart .pt.s-1st { stroke: var(--s-1st); } .chart .pt.s-2nd { stroke: var(--s-2nd); } .chart .pt.s-3rd { stroke: var(--s-3rd); }
 .sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 .sw.s-1st { background: var(--s-1st); } .sw.s-2nd { background: var(--s-2nd); }
 .sw.s-3rd { background: var(--s-3rd); } .sw.s-out { background: var(--s-out); }
@@ -172,7 +175,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     { id: "90", label: "90 days", days: 90 }
   ];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var state = { data: null, win: "shift", chart: "bars", error: "", loadedAt: null };
+  var state = { data: null, win: "shift", chart: "bars", measure: "total", error: "", loadedAt: null };
 
   function $(id) { return document.getElementById(id); }
   function getKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
@@ -313,99 +316,173 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 
   // ---------------------------------------------------------------- hour-of-day chart
   var HOUR_START = 4; // axis starts at 4 AM so overnight shifts read left to right
-  function hourLabel(h) { var hr = ((h % 24) + 24) % 24; return (hr % 12 === 0 ? 12 : hr % 12) + " " + (hr < 12 ? "AM" : "PM"); }
-  function hourRange(i) { return hourLabel(HOUR_START + i) + " to " + hourLabel(HOUR_START + i + 1); }
-  function hourCounts(times) {
-    var c = [];
-    for (var i = 0; i < 24; i++) c.push(0);
-    times.forEach(function (t) { c[(new Date(t).getHours() - HOUR_START + 24) % 24]++; });
-    return c;
-  }
   var SHIFT_KEYS = ["1st", "2nd", "3rd", "out"];
   var SHIFT_NAMES = { "1st": "1st shift", "2nd": "2nd shift", "3rd": "3rd shift", out: "Outside shift hours" };
-  function hourCountsByShift(times) {
+  function hourLabel(h) { var hr = ((h % 24) + 24) % 24; return (hr % 12 === 0 ? 12 : hr % 12) + " " + (hr < 12 ? "AM" : "PM"); }
+  function hourRange(i) { return hourLabel(HOUR_START + i) + " to " + hourLabel(HOUR_START + i + 1); }
+  function slotOfHour(h) { return ((((h % 24) + 24) % 24) - HOUR_START + 24) % 24; }
+  function emptyBy() {
     var by = {};
     SHIFT_KEYS.forEach(function (k) { by[k] = []; for (var i = 0; i < 24; i++) by[k].push(0); });
-    times.forEach(function (t) {
-      var k = classify(t) || "out";
-      by[k][(new Date(t).getHours() - HOUR_START + 24) % 24]++;
-    });
     return by;
   }
-  function legendHTML(by) {
-    var keys = SHIFT_KEYS.filter(function (k) { return k !== "out" || by.out.some(function (n) { return n > 0; }); });
-    return '<div class="legend" aria-label="Shift colors">' + keys.map(function (k) {
-      return '<span class="lg"><i class="sw s-' + k + '"></i>' + SHIFT_NAMES[k] + "</span>";
-    }).join("") + "</div>";
+  function hourCountsByShift(times) {
+    var by = emptyBy();
+    times.forEach(function (t) { by[classify(t) || "out"][slotOfHour(new Date(t).getHours())]++; });
+    return by;
   }
-  function niceScale(m) {
-    m = Math.max(m, 4);
-    var steps = [1, 2, 5];
-    for (var mag = 1; ; mag *= 10) {
-      for (var i = 0; i < steps.length; i++) {
-        var step = steps[i] * mag;
-        if (m / step <= 5) return { step: step, max: Math.ceil(m / step) * step };
+  // For averages: how many days each shift worked each clock hour inside
+  // [from, to]. A partly included hour counts as a fraction of a day.
+  function hourDayCounts(from, to) {
+    var days = emptyBy();
+    var d0 = new Date(from);
+    for (var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 1); day.getTime() <= to;
+         day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+      for (var h = 0; h < 24; h++) {
+        var a = at(day, h * 60), b = at(day, (h + 1) * 60);
+        if (b <= a) continue;
+        var ov = Math.min(b, to) - Math.max(a, from);
+        if (ov > 0) days.out[slotOfHour(h)] += ov / (b - a);
       }
+      scheduledOn(day).forEach(function (s) {
+        for (var m = Math.floor(s.start / 60) * 60; m < s.end; m += 60) {
+          var a2 = Math.max(at(day, m), at(day, s.start)), b2 = Math.min(at(day, m + 60), at(day, s.end));
+          if (b2 <= a2) continue;
+          var ov2 = Math.min(b2, to) - Math.max(a2, from);
+          if (ov2 > 0) days[s.id][slotOfHour(Math.floor(m / 60))] += ov2 / (b2 - a2);
+        }
+      });
     }
+    return days;
   }
-  function peakText(counts) {
-    var max = Math.max.apply(null, counts);
+  function hourValues(by, days, avg) {
+    var out = emptyBy();
+    SHIFT_KEYS.forEach(function (k) {
+      for (var i = 0; i < 24; i++) out[k][i] = !avg ? by[k][i] : (by[k][i] ? by[k][i] / Math.max(1, days[k][i]) : 0);
+    });
+    return out;
+  }
+  function fmtVal(v) { return v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2); }
+  function fmtDays(d) { var r = Math.round(d * 10) / 10; return r + (r === 1 ? " day" : " days"); }
+  function stackAt(obj, i) { return SHIFT_KEYS.reduce(function (s, k) { return s + obj[k][i]; }, 0); }
+  function niceScale(m, avg) {
+    m = Math.max(m, avg ? 0.5 : 4);
+    var steps = avg ? [0.1, 0.2, 0.5] : [];
+    for (var mag = 1; mag <= 1e6; mag *= 10) steps.push(mag, 2 * mag, 5 * mag);
+    for (var i = 0; i < steps.length; i++) {
+      var n = Math.ceil(m / steps[i] - 1e-9);
+      if (n <= 5) return { step: steps[i], n: n, max: n * steps[i] };
+    }
+    return { step: m, n: 1, max: m };
+  }
+  function peakText(vals, by, avg) {
+    var totals = [], i;
+    for (i = 0; i < 24; i++) totals.push(stackAt(by, i));
+    var max = Math.max.apply(null, totals);
     if (!max) return "No inspections in this period yet.";
+    if (avg) {
+      var best = null;
+      SHIFT_KEYS.forEach(function (k) {
+        if (k === "out") return;
+        for (var j = 0; j < 24; j++) if (!best || vals[k][j] > best.v) best = { k: k, i: j, v: vals[k][j] };
+      });
+      if (!best || !best.v) return "No inspections during scheduled shifts in this period yet.";
+      return "Highest average: " + SHIFT_NAMES[best.k] + ", " + hourRange(best.i) + ", about " + fmtVal(best.v) + " per day.";
+    }
     var hrs = [];
-    counts.forEach(function (c, i) { if (c === max) hrs.push(i); });
+    totals.forEach(function (c, j) { if (c === max) hrs.push(j); });
     var unit = max === 1 ? "inspection" : "inspections";
     if (hrs.length === 1) return "Busiest hour: " + hourRange(hrs[0]) + ", with " + max + " " + unit + ".";
     if (hrs.length <= 3) return "Busiest hours: " + hrs.map(hourRange).join(", ") + ", with " + max + " " + unit + " each.";
     return "Several hours tie for busiest, with " + max + " " + unit + " each.";
   }
-  function hourChartSVG(counts, mode, width, peak, by) {
-    var W = Math.max(300, Math.min(width || 760, 1000)), H = 270, L = 38, R = 10, T = 14, B = 36;
-    var pw = W - L - R, ph = H - T - B, step = pw / 24;
-    var sc = niceScale(Math.max.apply(null, counts));
-    function y(v) { return T + ph - (v / sc.max) * ph; }
-    function tip(i) { return hourRange(i) + ": " + counts[i] + (counts[i] === 1 ? " inspection" : " inspections"); }
-    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Inspections by hour of day. ' + peak + '">';
-    for (var v = 0; v <= sc.max; v += sc.step) {
-      s += '<line class="' + (v === 0 ? "axis" : "grid") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>';
-      s += '<text class="ylab" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + "</text>";
+  function legendHTML(by, withOut) {
+    var keys = SHIFT_KEYS.filter(function (k) { return k !== "out" || (withOut && by.out.some(function (n) { return n > 0; })); });
+    return '<div class="legend" aria-label="Shift colors">' + keys.map(function (k) {
+      return '<span class="lg"><i class="sw s-' + k + '"></i>' + SHIFT_NAMES[k] + "</span>";
+    }).join("") + "</div>";
+  }
+  function hourChartSVG(vals, by, days, o) {
+    var W = Math.max(300, Math.min(o.width || 760, 1000)), H = 270, L = 42, R = 10, T = 14, B = 36;
+    var pw = W - L - R, ph = H - T - B, step = pw / 24, i;
+    var shiftLines = o.avg && o.mode === "line";
+    var maxV = 0;
+    for (i = 0; i < 24; i++) {
+      if (shiftLines) { for (var q = 0; q < 3; q++) maxV = Math.max(maxV, vals[SHIFT_KEYS[q]][i]); }
+      else maxV = Math.max(maxV, stackAt(vals, i));
     }
-    if (mode === "line") {
-      s += '<polyline class="line" points="' + counts.map(function (c, i) { return (L + i * step + step / 2).toFixed(1) + "," + y(c).toFixed(1); }).join(" ") + '"/>';
-      counts.forEach(function (c, i) {
-        s += '<circle class="pt" cx="' + (L + i * step + step / 2).toFixed(1) + '" cy="' + y(c).toFixed(1) + '" r="4"><title>' + tip(i) + "</title></circle>";
+    var sc = niceScale(maxV, o.avg);
+    function y(v) { return T + ph - (v / sc.max) * ph; }
+    function cx(j) { return (L + j * step + step / 2).toFixed(1); }
+    function tip(k, j) {
+      var c = by[k][j];
+      if (o.avg) return hourRange(j) + ", " + SHIFT_NAMES[k] + ": " + fmtVal(vals[k][j]) + " per day (" + c + " over " + fmtDays(Math.max(1, days[k][j])) + ")";
+      var tot = stackAt(by, j);
+      return hourRange(j) + ", " + SHIFT_NAMES[k] + ": " + c + " of " + tot + (tot === 1 ? " inspection" : " inspections");
+    }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + o.label + '">';
+    for (var t = 0; t <= sc.n; t++) {
+      var v = t * sc.step, yy = y(v).toFixed(1);
+      s += '<line class="' + (t === 0 ? "axis" : "grid") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+      s += '<text class="ylab" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + (sc.step < 1 ? v.toFixed(1) : v) + "</text>";
+    }
+    if (o.mode === "line" && !o.avg) {
+      var pts = [];
+      for (i = 0; i < 24; i++) pts.push(cx(i) + "," + y(stackAt(vals, i)).toFixed(1));
+      s += '<polyline class="line" points="' + pts.join(" ") + '"/>';
+      for (i = 0; i < 24; i++) {
+        var n = stackAt(by, i);
+        s += '<circle class="pt" cx="' + cx(i) + '" cy="' + y(n).toFixed(1) + '" r="4"><title>' + hourRange(i) + ": " + n + (n === 1 ? " inspection" : " inspections") + "</title></circle>";
+      }
+    } else if (o.mode === "line") {
+      SHIFT_KEYS.forEach(function (k) {
+        if (k === "out" || !by[k].some(function (c) { return c > 0; })) return;
+        var on = [];
+        for (var j = 0; j < 24; j++) if (days[k][j] > 0 || by[k][j] > 0) on.push(j);
+        s += '<polyline class="line s-' + k + '" points="' + on.map(function (j) { return cx(j) + "," + y(vals[k][j]).toFixed(1); }).join(" ") + '"/>';
+        on.forEach(function (j) {
+          if (!by[k][j]) return;
+          s += '<circle class="pt s-' + k + '" cx="' + cx(j) + '" cy="' + y(vals[k][j]).toFixed(1) + '" r="3.5"><title>' + tip(k, j) + "</title></circle>";
+        });
       });
     } else {
       var bw = step * 0.74;
-      counts.forEach(function (c, i) {
-        if (!c) return;
+      for (i = 0; i < 24; i++) {
+        if (!stackAt(vals, i)) continue;
         var x = (L + i * step + (step - bw) / 2).toFixed(1), acc = 0;
-        SHIFT_KEYS.forEach(function (k) {
-          var n = by[k][i];
-          if (!n) return;
-          acc += n;
-          var top = T + ph - (acc / sc.max) * ph, h = (n / sc.max) * ph;
-          s += '<rect class="bar s-' + k + '" x="' + x + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"><title>' +
-            hourRange(i) + ", " + SHIFT_NAMES[k] + ": " + n + " of " + c + (c === 1 ? " inspection" : " inspections") + "</title></rect>";
-        });
-      });
+        for (var z = 0; z < SHIFT_KEYS.length; z++) {
+          var k = SHIFT_KEYS[z], val = vals[k][i];
+          if (!val) continue;
+          acc += val;
+          s += '<rect class="bar s-' + k + '" x="' + x + '" y="' + y(acc).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + ((val / sc.max) * ph).toFixed(1) + '"><title>' + tip(k, i) + "</title></rect>";
+        }
+      }
     }
-    var every = [2, 3, 4, 6].filter(function (k) { return k * step >= 44; })[0] || 6;
-    for (var i = 0; i < 24; i += every) {
-      s += '<text class="xlab" x="' + (L + i * step + step / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + hourLabel(HOUR_START + i) + "</text>";
+    var every = [2, 3, 4, 6].filter(function (k2) { return k2 * step >= 44; })[0] || 6;
+    for (i = 0; i < 24; i += every) {
+      s += '<text class="xlab" x="' + cx(i) + '" y="' + (H - 12) + '" text-anchor="middle">' + hourLabel(HOUR_START + i) + "</text>";
     }
     return s + "</svg>";
   }
-  function hourSection(times, el) {
-    var counts = hourCounts(times);
-    var peak = peakText(counts);
+  // times: completions in the selected period; from/to: the period; firstData:
+  // the earliest completion on record (averages don't count days before it)
+  function hourSection(times, el, from, to, firstData) {
+    var avg = state.measure === "avg";
     var by = hourCountsByShift(times);
-    function b(id, label) { return '<button type="button" data-chart="' + id + '" aria-pressed="' + (state.chart === id) + '">' + label + "</button>"; }
-    return "<h2>Inspections by hour of day</h2>" +
-      '<p class="note">How many inspections were completed in each hour, added up across the selected period.</p>' +
-      '<div class="seg charttoggle" role="group" aria-label="Chart type">' + b("bars", "Bars") + b("line", "Line") + "</div>" +
-      (state.chart === "bars" ? legendHTML(by) : "") +
-      '<div class="chartwrap">' + hourChartSVG(counts, state.chart, el.clientWidth, peak, by) + "</div>" +
+    var days = hourDayCounts(Math.max(from, isFinite(firstData) ? firstData : from), to);
+    var vals = hourValues(by, days, avg);
+    var peak = peakText(vals, by, avg);
+    function b(attr, id, label, cur) { return '<button type="button" data-' + attr + '="' + id + '" aria-pressed="' + (cur === id) + '">' + label + "</button>"; }
+    return "<h2>" + (avg ? "Average inspections per day, by hour" : "Inspections by hour of day") + "</h2>" +
+      '<p class="note">' + (avg
+        ? "For each hour, the average number of inspections each shift completes per day, counting only the days that shift works."
+        : "How many inspections were completed in each hour, added up across the selected period.") + "</p>" +
+      '<div class="toggles"><div class="seg" role="group" aria-label="Measure">' + b("measure", "total", "Total", state.measure) + b("measure", "avg", "Average per day", state.measure) + "</div>" +
+      '<div class="seg" role="group" aria-label="Chart type">' + b("chart", "bars", "Bars", state.chart) + b("chart", "line", "Line", state.chart) + "</div></div>" +
+      (state.chart === "bars" || avg ? legendHTML(by, state.chart === "bars") : "") +
+      '<div class="chartwrap">' + hourChartSVG(vals, by, days, { mode: state.chart, avg: avg, width: el.clientWidth, label: (avg ? "Average inspections per day by hour. " : "Inspections by hour of day. ") + peak }) + "</div>" +
       '<p class="peak">' + peak + "</p>" +
+      (avg ? '<p class="fine">Each color is that shift’s own average on the days it works, so the full height of a bar isn’t a daily total. Days are counted from the first recorded inspection, and days when the tracker wasn’t running still count, so averages can read low.</p>' : "") +
       '<p class="fine">Hours start at 4 AM so each operating day reads left to right without splitting at midnight. Times use your browser’s time zone.</p>';
   }
   var resizeTimer = null;
@@ -416,15 +493,18 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 
   function renderHours(info) {
     var times = state.data.times.filter(function (t) { return t >= info.start; });
+    var first = state.data.times.reduce(function (m, t) { return Math.min(m, t); }, Infinity);
     var el = $("hours");
-    el.innerHTML = hourSection(times, el);
+    el.innerHTML = hourSection(times, el, info.start, Date.now(), first);
   }
 
   document.addEventListener("click", function (ev) {
     var w = ev.target.closest("[data-win]");
     if (w) { state.win = w.getAttribute("data-win"); render(); return; }
     var c = ev.target.closest("[data-chart]");
-    if (c) { state.chart = c.getAttribute("data-chart"); render(); }
+    if (c) { state.chart = c.getAttribute("data-chart"); render(); return; }
+    var ms = ev.target.closest("[data-measure]");
+    if (ms) { state.measure = ms.getAttribute("data-measure"); render(); }
   });
   $("refresh").addEventListener("click", load);
   $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
