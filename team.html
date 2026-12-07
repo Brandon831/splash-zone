@@ -84,6 +84,18 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
   .shift, .shift:first-child { border-left: 0; padding-left: 0; border-bottom: 1px solid var(--rule); }
   .meta { text-align: left; }
 }
+.charttoggle { margin-top: 10px; }
+.chartwrap { margin-top: 14px; overflow-x: auto; }
+.chart { display: block; max-width: 100%; }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { stroke: var(--ink); stroke-width: 1.5; }
+.chart .ylab, .chart .xlab { fill: var(--steel); font: 12px "Barlow", system-ui, sans-serif; }
+.chart .bar { fill: var(--signal); }
+.chart .bar:hover { opacity: .8; }
+.chart .line { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .pt { fill: var(--paper); stroke: var(--signal); stroke-width: 2.5; }
+.peak { margin: 10px 0 0; font-weight: 500; }
+#hours h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 26px; margin: 32px 0 4px; }
 </style>
 </head>
 <body>
@@ -113,6 +125,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     </div>
     <div class="shifts" id="shifts"></div>
     <p class="total" id="total"></p>
+    <section id="hours"></section>
     <p class="fine">Shifts run on different days and for different lengths, so these totals aren’t meant to be compared with one another. Counts include inspections the tracker saw being finished.</p>
     <div class="status" id="status"></div>
   </main>
@@ -147,7 +160,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     { id: "90", label: "90 days", days: 90 }
   ];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var state = { data: null, win: "shift", error: "", loadedAt: null };
+  var state = { data: null, win: "shift", chart: "bars", error: "", loadedAt: null };
 
   function $(id) { return document.getElementById(id); }
   function getKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
@@ -283,11 +296,97 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     st.innerHTML = '<span class="dot"></span><span>' + (state.data.live
       ? "The tracker is running."
       : "The tracker isn’t running right now, so inspections finishing now aren’t being counted until it’s back.") + "</span>";
+    renderHours(info);
+  }
+
+  // ---------------------------------------------------------------- hour-of-day chart
+  var HOUR_START = 4; // axis starts at 4 AM so overnight shifts read left to right
+  function hourLabel(h) { var hr = ((h % 24) + 24) % 24; return (hr % 12 === 0 ? 12 : hr % 12) + " " + (hr < 12 ? "AM" : "PM"); }
+  function hourRange(i) { return hourLabel(HOUR_START + i) + " to " + hourLabel(HOUR_START + i + 1); }
+  function hourCounts(times) {
+    var c = [];
+    for (var i = 0; i < 24; i++) c.push(0);
+    times.forEach(function (t) { c[(new Date(t).getHours() - HOUR_START + 24) % 24]++; });
+    return c;
+  }
+  function niceScale(m) {
+    m = Math.max(m, 4);
+    var steps = [1, 2, 5];
+    for (var mag = 1; ; mag *= 10) {
+      for (var i = 0; i < steps.length; i++) {
+        var step = steps[i] * mag;
+        if (m / step <= 5) return { step: step, max: Math.ceil(m / step) * step };
+      }
+    }
+  }
+  function peakText(counts) {
+    var max = Math.max.apply(null, counts);
+    if (!max) return "No inspections in this period yet.";
+    var hrs = [];
+    counts.forEach(function (c, i) { if (c === max) hrs.push(i); });
+    var unit = max === 1 ? "inspection" : "inspections";
+    if (hrs.length === 1) return "Busiest hour: " + hourRange(hrs[0]) + ", with " + max + " " + unit + ".";
+    if (hrs.length <= 3) return "Busiest hours: " + hrs.map(hourRange).join(", ") + ", with " + max + " " + unit + " each.";
+    return "Several hours tie for busiest, with " + max + " " + unit + " each.";
+  }
+  function hourChartSVG(counts, mode, width, peak) {
+    var W = Math.max(300, Math.min(width || 760, 1000)), H = 270, L = 38, R = 10, T = 14, B = 36;
+    var pw = W - L - R, ph = H - T - B, step = pw / 24;
+    var sc = niceScale(Math.max.apply(null, counts));
+    function y(v) { return T + ph - (v / sc.max) * ph; }
+    function tip(i) { return hourRange(i) + ": " + counts[i] + (counts[i] === 1 ? " inspection" : " inspections"); }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Inspections by hour of day. ' + peak + '">';
+    for (var v = 0; v <= sc.max; v += sc.step) {
+      s += '<line class="' + (v === 0 ? "axis" : "grid") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>';
+      s += '<text class="ylab" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + "</text>";
+    }
+    if (mode === "line") {
+      s += '<polyline class="line" points="' + counts.map(function (c, i) { return (L + i * step + step / 2).toFixed(1) + "," + y(c).toFixed(1); }).join(" ") + '"/>';
+      counts.forEach(function (c, i) {
+        s += '<circle class="pt" cx="' + (L + i * step + step / 2).toFixed(1) + '" cy="' + y(c).toFixed(1) + '" r="4"><title>' + tip(i) + "</title></circle>";
+      });
+    } else {
+      var bw = step * 0.74;
+      counts.forEach(function (c, i) {
+        if (!c) return;
+        var h = (c / sc.max) * ph;
+        s += '<rect class="bar" x="' + (L + i * step + (step - bw) / 2).toFixed(1) + '" y="' + (T + ph - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"><title>' + tip(i) + "</title></rect>";
+      });
+    }
+    var every = [2, 3, 4, 6].filter(function (k) { return k * step >= 44; })[0] || 6;
+    for (var i = 0; i < 24; i += every) {
+      s += '<text class="xlab" x="' + (L + i * step + step / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + hourLabel(HOUR_START + i) + "</text>";
+    }
+    return s + "</svg>";
+  }
+  function hourSection(times, el) {
+    var counts = hourCounts(times);
+    var peak = peakText(counts);
+    function b(id, label) { return '<button type="button" data-chart="' + id + '" aria-pressed="' + (state.chart === id) + '">' + label + "</button>"; }
+    return "<h2>Inspections by hour of day</h2>" +
+      '<p class="note">How many inspections were completed in each hour, added up across the selected period.</p>' +
+      '<div class="seg charttoggle" role="group" aria-label="Chart type">' + b("bars", "Bars") + b("line", "Line") + "</div>" +
+      '<div class="chartwrap">' + hourChartSVG(counts, state.chart, el.clientWidth, peak) + "</div>" +
+      '<p class="peak">' + peak + "</p>" +
+      '<p class="fine">Hours start at 4 AM so each operating day reads left to right without splitting at midnight. Times use your browser’s time zone.</p>';
+  }
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (state.data && !$("app").classList.contains("hidden")) render(); }, 150);
+  });
+
+  function renderHours(info) {
+    var times = state.data.times.filter(function (t) { return t >= info.start; });
+    var el = $("hours");
+    el.innerHTML = hourSection(times, el);
   }
 
   document.addEventListener("click", function (ev) {
     var w = ev.target.closest("[data-win]");
-    if (w) { state.win = w.getAttribute("data-win"); render(); }
+    if (w) { state.win = w.getAttribute("data-win"); render(); return; }
+    var c = ev.target.closest("[data-chart]");
+    if (c) { state.chart = c.getAttribute("data-chart"); render(); }
   });
   $("refresh").addEventListener("click", load);
   $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
