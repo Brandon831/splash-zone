@@ -95,6 +95,18 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 .chart .line { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .pt { fill: var(--paper); stroke: var(--signal); stroke-width: 2.5; }
 .peak { margin: 10px 0 0; font-weight: 500; }
+:root { --s-1st: #0072B2; --s-2nd: #E69F00; --s-3rd: #009E73; --s-out: #8795A5; }
+@media (prefers-color-scheme: dark) { :root { --s-1st: #56B4E9; --s-2nd: #F0B429; --s-3rd: #3DCCA0; --s-out: #6C7B8B; } }
+.chart .bar { stroke: var(--paper); stroke-width: 1; }
+.chart .bar.s-1st { fill: var(--s-1st); }
+.chart .bar.s-2nd { fill: var(--s-2nd); }
+.chart .bar.s-3rd { fill: var(--s-3rd); }
+.chart .bar.s-out { fill: var(--s-out); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 14px; color: var(--steel); }
+.lg { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.sw.s-1st { background: var(--s-1st); } .sw.s-2nd { background: var(--s-2nd); }
+.sw.s-3rd { background: var(--s-3rd); } .sw.s-out { background: var(--s-out); }
 #hours h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 26px; margin: 32px 0 4px; }
 </style>
 </head>
@@ -309,6 +321,23 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     times.forEach(function (t) { c[(new Date(t).getHours() - HOUR_START + 24) % 24]++; });
     return c;
   }
+  var SHIFT_KEYS = ["1st", "2nd", "3rd", "out"];
+  var SHIFT_NAMES = { "1st": "1st shift", "2nd": "2nd shift", "3rd": "3rd shift", out: "Outside shift hours" };
+  function hourCountsByShift(times) {
+    var by = {};
+    SHIFT_KEYS.forEach(function (k) { by[k] = []; for (var i = 0; i < 24; i++) by[k].push(0); });
+    times.forEach(function (t) {
+      var k = classify(t) || "out";
+      by[k][(new Date(t).getHours() - HOUR_START + 24) % 24]++;
+    });
+    return by;
+  }
+  function legendHTML(by) {
+    var keys = SHIFT_KEYS.filter(function (k) { return k !== "out" || by.out.some(function (n) { return n > 0; }); });
+    return '<div class="legend" aria-label="Shift colors">' + keys.map(function (k) {
+      return '<span class="lg"><i class="sw s-' + k + '"></i>' + SHIFT_NAMES[k] + "</span>";
+    }).join("") + "</div>";
+  }
   function niceScale(m) {
     m = Math.max(m, 4);
     var steps = [1, 2, 5];
@@ -329,7 +358,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     if (hrs.length <= 3) return "Busiest hours: " + hrs.map(hourRange).join(", ") + ", with " + max + " " + unit + " each.";
     return "Several hours tie for busiest, with " + max + " " + unit + " each.";
   }
-  function hourChartSVG(counts, mode, width, peak) {
+  function hourChartSVG(counts, mode, width, peak, by) {
     var W = Math.max(300, Math.min(width || 760, 1000)), H = 270, L = 38, R = 10, T = 14, B = 36;
     var pw = W - L - R, ph = H - T - B, step = pw / 24;
     var sc = niceScale(Math.max.apply(null, counts));
@@ -349,8 +378,15 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
       var bw = step * 0.74;
       counts.forEach(function (c, i) {
         if (!c) return;
-        var h = (c / sc.max) * ph;
-        s += '<rect class="bar" x="' + (L + i * step + (step - bw) / 2).toFixed(1) + '" y="' + (T + ph - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"><title>' + tip(i) + "</title></rect>";
+        var x = (L + i * step + (step - bw) / 2).toFixed(1), acc = 0;
+        SHIFT_KEYS.forEach(function (k) {
+          var n = by[k][i];
+          if (!n) return;
+          acc += n;
+          var top = T + ph - (acc / sc.max) * ph, h = (n / sc.max) * ph;
+          s += '<rect class="bar s-' + k + '" x="' + x + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"><title>' +
+            hourRange(i) + ", " + SHIFT_NAMES[k] + ": " + n + " of " + c + (c === 1 ? " inspection" : " inspections") + "</title></rect>";
+        });
       });
     }
     var every = [2, 3, 4, 6].filter(function (k) { return k * step >= 44; })[0] || 6;
@@ -362,11 +398,13 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
   function hourSection(times, el) {
     var counts = hourCounts(times);
     var peak = peakText(counts);
+    var by = hourCountsByShift(times);
     function b(id, label) { return '<button type="button" data-chart="' + id + '" aria-pressed="' + (state.chart === id) + '">' + label + "</button>"; }
     return "<h2>Inspections by hour of day</h2>" +
       '<p class="note">How many inspections were completed in each hour, added up across the selected period.</p>' +
       '<div class="seg charttoggle" role="group" aria-label="Chart type">' + b("bars", "Bars") + b("line", "Line") + "</div>" +
-      '<div class="chartwrap">' + hourChartSVG(counts, state.chart, el.clientWidth, peak) + "</div>" +
+      (state.chart === "bars" ? legendHTML(by) : "") +
+      '<div class="chartwrap">' + hourChartSVG(counts, state.chart, el.clientWidth, peak, by) + "</div>" +
       '<p class="peak">' + peak + "</p>" +
       '<p class="fine">Hours start at 4 AM so each operating day reads left to right without splitting at midnight. Times use your browser’s time zone.</p>';
   }
