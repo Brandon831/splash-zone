@@ -64,6 +64,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 .snum { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: clamp(64px, 11vw, 108px); line-height: 1; margin-top: 14px; font-variant-numeric: tabular-nums; }
 .snum.na { font-size: 26px; font-weight: 600; color: var(--steel); padding: 28px 0 22px; }
 .slabel { color: var(--steel); font-size: 15px; }
+.sdur { margin-top: 10px; font-size: 15px; }
 
 .total { margin: 0; padding: 16px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 18px; }
 .total strong { font-family: "Barlow Condensed", "Barlow", sans-serif; font-size: 30px; font-variant-numeric: tabular-nums; margin-left: 6px; }
@@ -110,7 +111,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
 .sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 .sw.s-1st { background: var(--s-1st); } .sw.s-2nd { background: var(--s-2nd); }
 .sw.s-3rd { background: var(--s-3rd); } .sw.s-out { background: var(--s-out); }
-#hours h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 26px; margin: 32px 0 4px; }
+#hours h2, #trend h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 26px; margin: 32px 0 4px; }
 </style>
 </head>
 <body>
@@ -141,7 +142,8 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     <div class="shifts" id="shifts"></div>
     <p class="total" id="total"></p>
     <section id="hours"></section>
-    <p class="fine">Shifts run on different days and for different lengths, so these totals aren’t meant to be compared with one another. Counts include inspections the tracker saw being finished.</p>
+    <section id="trend"></section>
+    <p class="fine">Shifts run on different days and for different lengths, so these totals aren’t meant to be compared with one another. Counts include inspections the tracker saw being finished. Typical inspection time is the middle value, from start to finish.</p>
     <div class="status" id="status"></div>
   </main>
 </div>
@@ -241,8 +243,16 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
         if (out.error === "not configured") { showGate("This page hasn’t been set up on the Sheet yet."); return; }
         throw new Error(out.error || "the data source returned an error");
       }
+      var durs = out.durations || [];
+      var items = (out.completions || []).map(function (s, i) {
+        return { t: new Date(s).getTime(), dur: typeof durs[i] === "number" ? durs[i] : null };
+      }).filter(function (it) { return !isNaN(it.t); });
+      var cover = (out.coverage || []).map(function (c) { return [new Date(c[0]).getTime(), new Date(c[1]).getTime()]; })
+        .filter(function (c) { return c[1] > c[0]; });
       state.data = {
-        times: (out.completions || []).map(function (s) { return new Date(s).getTime(); }).filter(function (t) { return !isNaN(t); }),
+        items: items,
+        times: items.map(function (it) { return it.t; }),
+        cover: cover.length ? cover : null,
         live: !!out.trackerLive
       };
       state.loadedAt = new Date();
@@ -288,18 +298,22 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     $("winlabel").textContent = info.label;
 
     var counts = { "1st": 0, "2nd": 0, "3rd": 0 }, outside = 0, all = 0;
-    state.data.times.forEach(function (t) {
-      if (t < info.start) return;
+    var shiftDurs = { "1st": [], "2nd": [], "3rd": [] };
+    state.data.items.forEach(function (it) {
+      if (it.t < info.start) return;
       all++;
-      var id = classify(t);
-      if (id) counts[id]++; else outside++;
+      var id = classify(it.t);
+      if (!id) { outside++; return; }
+      counts[id]++;
+      if (it.dur != null) shiftDurs[id].push(it.dur);
     });
 
     $("shifts").innerHTML = SHIFTS.map(function (s) {
       var off = info.scheduled && info.scheduled.indexOf(s.id) === -1;
       return '<div class="shift"><div class="sname">' + s.name + '</div><div class="shours">' + s.hours + "</div>" +
         (off ? '<div class="snum na">Not scheduled today</div>'
-             : '<div class="snum">' + counts[s.id] + '</div><div class="slabel">' + (counts[s.id] === 1 ? "inspection completed" : "inspections completed") + "</div>") +
+             : '<div class="snum">' + counts[s.id] + '</div><div class="slabel">' + (counts[s.id] === 1 ? "inspection completed" : "inspections completed") + "</div>" +
+               (shiftDurs[s.id].length ? '<div class="sdur">Typical inspection: ' + fmtDur(median(shiftDurs[s.id])) + "</div>" : "")) +
         "</div>";
     }).join("");
 
@@ -312,6 +326,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
       ? "The tracker is running."
       : "The tracker isn’t running right now, so inspections finishing now aren’t being counted until it’s back.") + "</span>";
     renderHours(info);
+    renderTrend(info);
   }
 
   // ---------------------------------------------------------------- hour-of-day chart
@@ -333,7 +348,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
   }
   // For averages: how many days each shift worked each clock hour inside
   // [from, to]. A partly included hour counts as a fraction of a day.
-  function hourDayCounts(from, to) {
+  function hourDayCounts(from, to, cover) {
     var days = emptyBy();
     var d0 = new Date(from);
     for (var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 1); day.getTime() <= to;
@@ -341,19 +356,31 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
       for (var h = 0; h < 24; h++) {
         var a = at(day, h * 60), b = at(day, (h + 1) * 60);
         if (b <= a) continue;
-        var ov = Math.min(b, to) - Math.max(a, from);
+        var ov = covered(Math.max(a, from), Math.min(b, to), cover);
         if (ov > 0) days.out[slotOfHour(h)] += ov / (b - a);
       }
       scheduledOn(day).forEach(function (s) {
         for (var m = Math.floor(s.start / 60) * 60; m < s.end; m += 60) {
           var a2 = Math.max(at(day, m), at(day, s.start)), b2 = Math.min(at(day, m + 60), at(day, s.end));
           if (b2 <= a2) continue;
-          var ov2 = Math.min(b2, to) - Math.max(a2, from);
+          var ov2 = covered(Math.max(a2, from), Math.min(b2, to), cover);
           if (ov2 > 0) days[s.id][slotOfHour(Math.floor(m / 60))] += ov2 / (b2 - a2);
         }
       });
     }
     return days;
+  }
+  // how much of [a, b] the tracker was running for (all of it when no
+  // tracking record is available)
+  function covered(a, b, cover) {
+    if (b <= a) return 0;
+    if (!cover) return b - a;
+    var sum = 0;
+    for (var i = 0; i < cover.length; i++) {
+      var lo = Math.max(a, cover[i][0]), hi = Math.min(b, cover[i][1]);
+      if (hi > lo) sum += hi - lo;
+    }
+    return sum;
   }
   function hourValues(by, days, avg) {
     var out = emptyBy();
@@ -466,10 +493,15 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
   }
   // times: completions in the selected period; from/to: the period; firstData:
   // the earliest completion on record (averages don't count days before it)
-  function hourSection(times, el, from, to, firstData) {
+  function hourSection(times, el, from, to, firstData, cover) {
     var avg = state.measure === "avg";
+    if (cover && !cover.length) cover = null;
+    // averages start at the first inspection on record, and at the first
+    // tracking record when one exists
+    var effFrom = Math.max(from, isFinite(firstData) ? firstData : from, cover ? cover[0][0] : from);
+    if (avg) times = times.filter(function (t) { return t >= effFrom; });
     var by = hourCountsByShift(times);
-    var days = hourDayCounts(Math.max(from, isFinite(firstData) ? firstData : from), to);
+    var days = hourDayCounts(effFrom, to, cover);
     var vals = hourValues(by, days, avg);
     var peak = peakText(vals, by, avg);
     function b(attr, id, label, cur) { return '<button type="button" data-' + attr + '="' + id + '" aria-pressed="' + (cur === id) + '">' + label + "</button>"; }
@@ -482,7 +514,7 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
       (state.chart === "bars" || avg ? legendHTML(by, state.chart === "bars") : "") +
       '<div class="chartwrap">' + hourChartSVG(vals, by, days, { mode: state.chart, avg: avg, width: el.clientWidth, label: (avg ? "Average inspections per day by hour. " : "Inspections by hour of day. ") + peak }) + "</div>" +
       '<p class="peak">' + peak + "</p>" +
-      (avg ? '<p class="fine">Each color is that shift’s own average on the days it works, so the full height of a bar isn’t a daily total. Days are counted from the first recorded inspection, and days when the tracker wasn’t running still count, so averages can read low.</p>' : "") +
+      (avg ? '<p class="fine">Each color is that shift’s own average on the days it works, so the full height of a bar isn’t a daily total. ' + (cover ? "Only time the tracker was running is counted, so downtime doesn’t pull the averages down." : "Days are counted from the first recorded inspection, and days when the tracker wasn’t running still count, so averages can read low.") + "</p>" : "") +
       '<p class="fine">Hours start at 4 AM so each operating day reads left to right without splitting at midnight. Times use your browser’s time zone.</p>';
   }
   var resizeTimer = null;
@@ -491,12 +523,111 @@ button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration:
     resizeTimer = setTimeout(function () { if (state.data && !$("app").classList.contains("hidden")) render(); }, 150);
   });
 
+  // ---------------------------------------------------------------- shared helpers
+  function median(list) {
+    if (!list.length) return null;
+    var a = list.slice().sort(function (x, y) { return x - y; });
+    var mid = a.length >> 1;
+    return a.length % 2 ? a[mid] : Math.round((a[mid - 1] + a[mid]) / 2);
+  }
+  function fmtDur(sec) {
+    if (sec == null) return "";
+    if (sec < 60) return sec + " s";
+    var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    if (m < 60) return m + " min" + (s ? " " + s + " s" : "");
+    return Math.floor(m / 60) + " h " + (m % 60) + " min";
+  }
+  // generic bar chart: cols = [{ x: axis label, segs: [{ cls, v, tip }] }]
+  function barsSVG(cols, o) {
+    var W = Math.max(300, Math.min(o.width || 760, 1000)), H = 250, L = 46, R = 10, T = 14, B = 36;
+    var n = cols.length, pw = W - L - R, ph = H - T - B, step = pw / n, maxV = 0, i;
+    for (i = 0; i < n; i++) maxV = Math.max(maxV, cols[i].segs.reduce(function (s, g) { return s + g.v; }, 0));
+    var sc = niceScale(maxV, false);
+    function y(v) { return T + ph - (v / sc.max) * ph; }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + o.label + '">';
+    for (var t = 0; t <= sc.n; t++) {
+      var v = t * sc.step, yy = y(v).toFixed(1);
+      s += '<line class="' + (t === 0 ? "axis" : "grid") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+      s += '<text class="ylab" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + "</text>";
+    }
+    var bw = Math.min(step * 0.74, 48);
+    for (i = 0; i < n; i++) {
+      var x = (L + i * step + (step - bw) / 2).toFixed(1), acc = 0;
+      for (var z = 0; z < cols[i].segs.length; z++) {
+        var g = cols[i].segs[z];
+        if (!g.v) continue;
+        acc += g.v;
+        s += '<rect class="bar' + (g.cls ? " " + g.cls : "") + '" x="' + x + '" y="' + y(acc).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + ((g.v / sc.max) * ph).toFixed(1) + '"><title>' + g.tip + "</title></rect>";
+      }
+    }
+    var every = [1, 2, 3, 4, 5, 7, 10, 14].filter(function (k) { return k * step >= 46; })[0] || 14;
+    for (i = 0; i < n; i += every) {
+      s += '<text class="xlab" x="' + (L + i * step + step / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + cols[i].x + "</text>";
+    }
+    return s + "</svg>";
+  }
+
+  // ---------------------------------------------------------------- trend over time
+  // midnight of the shift day a moment belongs to (2 AM Tuesday -> Monday)
+  function shiftDayOf(t) {
+    var d = new Date(t);
+    for (var back = 0; back < 2; back++) {
+      var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
+      var list = scheduledOn(day);
+      for (var i = 0; i < list.length; i++) {
+        if (t >= at(day, list[i].start) && t < at(day, list[i].end)) return day.getTime();
+      }
+    }
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  function mondayOf(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); }
+  function shortDate(ms) { var d = new Date(ms); return pad(d.getMonth() + 1) + "/" + pad(d.getDate()); }
+  function trendSection(allTimes, el, from, to, isToday) {
+    var span = isToday ? to - 7 * 86400000 : from; // one day has no trend, so "Today" shows the last 7
+    var weekly = to - span > 31 * 86400000;
+    function keyOf(t) { var d = shiftDayOf(t); return weekly ? mondayOf(d) : d; }
+    var cols = [], index = {}, k1 = keyOf(to);
+    for (var d = new Date(keyOf(span)); d.getTime() <= k1; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (weekly ? 7 : 1))) {
+      index[d.getTime()] = cols.length;
+      cols.push({ key: d.getTime(), counts: { "1st": 0, "2nd": 0, "3rd": 0, out: 0 } });
+    }
+    var total = 0;
+    allTimes.forEach(function (t) {
+      if (t < span || t > to) return;
+      var c = cols[index[keyOf(t)]];
+      if (!c) return;
+      c.counts[classify(t) || "out"]++;
+      total++;
+    });
+    var anyOut = cols.some(function (c) { return c.counts.out > 0; });
+    var chartCols = cols.map(function (c) {
+      var name = weekly ? "Week of " + shortDate(c.key) : DOW[new Date(c.key).getDay()] + " " + shortDate(c.key);
+      var tot = SHIFT_KEYS.reduce(function (s, k) { return s + c.counts[k]; }, 0);
+      return { x: shortDate(c.key), segs: SHIFT_KEYS.map(function (k) {
+        return { cls: "s-" + k, v: c.counts[k], tip: name + ", " + SHIFT_NAMES[k] + ": " + c.counts[k] + " of " + tot + (tot === 1 ? " inspection" : " inspections") };
+      }) };
+    });
+    var unit = weekly ? "week" : "day";
+    return "<h2>Inspections over time</h2>" +
+      '<p class="note">' + (weekly ? "Each bar is one week, Monday to Sunday, split by shift." : "Each bar is one shift day, split by shift.") +
+      (isToday ? " A single day has no trend, so this shows the last 7 days." : "") + "</p>" +
+      legendHTML({ out: [anyOut ? 1 : 0] }, true) +
+      '<div class="chartwrap">' + barsSVG(chartCols, { width: el.clientWidth, label: "Inspections per " + unit + " by shift" }) + "</div>" +
+      (total ? "" : '<p class="peak">No inspections in this period yet.</p>') +
+      '<p class="fine">The first and last bars may cover only part of a ' + unit + ". Bars count inspections the tracker saw, so a low bar can also mean the tracker was off.</p>";
+  }
+
   function renderHours(info) {
     var times = state.data.times.filter(function (t) { return t >= info.start; });
     var first = state.data.times.reduce(function (m, t) { return Math.min(m, t); }, Infinity);
     var el = $("hours");
-    el.innerHTML = hourSection(times, el, info.start, Date.now(), first);
+    el.innerHTML = hourSection(times, el, info.start, Date.now(), first, state.data.cover);
   }
+  function renderTrend(info) {
+    var el = $("trend");
+    el.innerHTML = trendSection(state.data.times, el, info.start, Date.now(), state.win === "shift");
+  }
+
 
   document.addEventListener("click", function (ev) {
     var w = ev.target.closest("[data-win]");

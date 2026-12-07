@@ -188,6 +188,7 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button class="tab" role="tab" data-tab="hours" aria-selected="false">By hour</button>
+      <button class="tab" role="tab" data-tab="trend" aria-selected="false">Trend</button>
       <button class="tab" role="tab" data-tab="matrix" aria-selected="false">Inspector by work center</button>
       <button class="tab" role="tab" data-tab="coverage" aria-selected="false">Tracking coverage</button>
     </div>
@@ -195,10 +196,12 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     <div id="picker" class="picker">
       <div class="seg" id="seg" role="group" aria-label="Time window"></div>
       <span class="winlabel" id="winlabel"></span>
+      <button id="csv" class="link" type="button">Download CSV</button>
     </div>
 
     <section id="view-overview"></section>
     <section id="view-hours" class="hidden"></section>
+    <section id="view-trend" class="hidden"></section>
     <section id="view-matrix" class="hidden"></section>
     <section id="view-coverage" class="hidden"></section>
   </main>
@@ -300,7 +303,9 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
         ts: new Date(r.ts),
         inspector: String(r.inspector || "").toLowerCase(),
         workCenter: String(r.workCenter || "") || "(unknown)",
-        responseSec: typeof r.responseSec === "number" ? r.responseSec : null
+        responseSec: typeof r.responseSec === "number" ? r.responseSec : null,
+        durationSec: typeof r.durationSec === "number" ? r.durationSec : null,
+        reqTs: reqTime(r)
       };
     }).filter(function (r) { return !isNaN(r.ts.getTime()) && r.inspector; });
     var uptime = (out.uptime || []).map(function (u) {
@@ -345,13 +350,15 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     var m = {};
     rows.forEach(function (r) {
       var k = keyFn(r);
-      var a = m[k] || (m[k] = { key: k, n: 0, sum: 0, cnt: 0 });
+      var a = m[k] || (m[k] = { key: k, n: 0, sum: 0, cnt: 0, durs: [] });
       a.n++;
       if (r.responseSec != null) { a.sum += r.responseSec; a.cnt++; }
+      if (r.durationSec != null) a.durs.push(r.durationSec);
     });
     return Object.keys(m).map(function (k) {
       var a = m[k];
       a.avg = a.cnt ? Math.round(a.sum / a.cnt) : null;
+      a.med = median(a.durs);
       return a;
     }).sort(function (a, b) { return b.n - a.n || a.key.localeCompare(b.key); });
   }
@@ -463,7 +470,7 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
       t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === state.tab));
     });
-    ["overview", "hours", "matrix", "coverage"].forEach(function (id) {
+    ["overview", "hours", "trend", "matrix", "coverage"].forEach(function (id) {
       $("view-" + id).classList.toggle("hidden", id !== state.tab);
     });
     $("picker").classList.toggle("hidden", state.tab === "coverage");
@@ -479,6 +486,7 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
 
     if (state.tab === "overview") renderOverview(now);
     else if (state.tab === "hours") renderHours(now);
+    else if (state.tab === "trend") renderTrend(now);
     else if (state.tab === "matrix") renderMatrix(now);
     else renderCoverage(now);
   }
@@ -491,12 +499,12 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
   function listTable(items, label, person) {
     if (!items.length) return '<p class="empty">No completed inspections in this window yet.</p>';
     var max = items[0].n;
-    return '<div class="scroll"><table><thead><tr><th>' + label + '</th><th></th><th class="num">Done</th><th class="num">Avg response</th></tr></thead><tbody>' +
+    return '<div class="scroll"><table><thead><tr><th>' + label + '</th><th></th><th class="num">Done</th><th class="num">Avg response</th>' + (person ? "" : '<th class="num">Typical time</th>') + "</tr></thead><tbody>" +
       items.map(function (it) {
         var name = person ? niceName(it.key) : it.key;
         var sub = person ? '<span class="sub2">' + esc(it.key) + "</span>" : "";
         return "<tr><td>" + esc(name) + sub + '</td><td class="barcell"><div class="bar"><span style="width:' + (max ? (it.n / max) * 100 : 0) + '%"></span></div></td>' +
-          '<td class="num"><strong>' + it.n + '</strong></td><td class="num">' + respCell(it.avg) + "</td></tr>";
+          '<td class="num"><strong>' + it.n + '</strong></td><td class="num">' + respCell(it.avg) + "</td>" + (person ? "" : '<td class="num">' + durCell(it.med) + "</td>") + "</tr>";
       }).join("") + "</tbody></table></div>";
   }
 
@@ -506,11 +514,13 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     var byWc = aggregate(rows, function (r) { return r.workCenter; });
     var timed = rows.filter(function (r) { return r.responseSec != null; });
     var avg = timed.length ? Math.round(timed.reduce(function (s, r) { return s + r.responseSec; }, 0) / timed.length) : null;
+    var med = median(rows.filter(function (r) { return r.durationSec != null; }).map(function (r) { return r.durationSec; }));
     $("view-overview").innerHTML =
       '<div class="totals">' +
         '<div class="total"><div class="n">' + rows.length + '</div><div class="l">inspections completed</div></div>' +
         '<div class="total"><div class="n">' + byInsp.length + '</div><div class="l">' + (byInsp.length === 1 ? "inspector" : "inspectors") + ' with completions</div></div>' +
         '<div class="total"><div class="n">' + (avg == null ? "–" : avg + "<small>s</small>") + '</div><div class="l">average response' + (avg == null ? "" : ", " + mmss(avg) + " from request to start") + "</div></div>" +
+        '<div class="total"><div class="n">' + bigDur(med) + '</div><div class="l">typical inspection time' + (med == null ? "" : ", " + fmtDur(med) + " from start to finish") + "</div></div>" +
       "</div>" +
       '<div class="cols"><div><h2>By inspector</h2>' + listTable(byInsp, "Inspector", true) + "</div>" +
       '<div><h2>By work center</h2>' + listTable(byWc, "Work center", false) + "</div></div>";
@@ -632,7 +642,7 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
   }
   // For averages: how many days each shift worked each clock hour inside
   // [from, to]. A partly included hour counts as a fraction of a day.
-  function hourDayCounts(from, to) {
+  function hourDayCounts(from, to, cover) {
     var days = emptyBy();
     var d0 = new Date(from);
     for (var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 1); day.getTime() <= to;
@@ -640,19 +650,31 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
       for (var h = 0; h < 24; h++) {
         var a = at(day, h * 60), b = at(day, (h + 1) * 60);
         if (b <= a) continue;
-        var ov = Math.min(b, to) - Math.max(a, from);
+        var ov = covered(Math.max(a, from), Math.min(b, to), cover);
         if (ov > 0) days.out[slotOfHour(h)] += ov / (b - a);
       }
       scheduledOn(day).forEach(function (s) {
         for (var m = Math.floor(s.start / 60) * 60; m < s.end; m += 60) {
           var a2 = Math.max(at(day, m), at(day, s.start)), b2 = Math.min(at(day, m + 60), at(day, s.end));
           if (b2 <= a2) continue;
-          var ov2 = Math.min(b2, to) - Math.max(a2, from);
+          var ov2 = covered(Math.max(a2, from), Math.min(b2, to), cover);
           if (ov2 > 0) days[s.id][slotOfHour(Math.floor(m / 60))] += ov2 / (b2 - a2);
         }
       });
     }
     return days;
+  }
+  // how much of [a, b] the tracker was running for (all of it when no
+  // tracking record is available)
+  function covered(a, b, cover) {
+    if (b <= a) return 0;
+    if (!cover) return b - a;
+    var sum = 0;
+    for (var i = 0; i < cover.length; i++) {
+      var lo = Math.max(a, cover[i][0]), hi = Math.min(b, cover[i][1]);
+      if (hi > lo) sum += hi - lo;
+    }
+    return sum;
   }
   function hourValues(by, days, avg) {
     var out = emptyBy();
@@ -765,10 +787,15 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
   }
   // times: completions in the selected period; from/to: the period; firstData:
   // the earliest completion on record (averages don't count days before it)
-  function hourSection(times, el, from, to, firstData) {
+  function hourSection(times, el, from, to, firstData, cover) {
     var avg = state.measure === "avg";
+    if (cover && !cover.length) cover = null;
+    // averages start at the first inspection on record, and at the first
+    // tracking record when one exists
+    var effFrom = Math.max(from, isFinite(firstData) ? firstData : from, cover ? cover[0][0] : from);
+    if (avg) times = times.filter(function (t) { return t >= effFrom; });
     var by = hourCountsByShift(times);
-    var days = hourDayCounts(Math.max(from, isFinite(firstData) ? firstData : from), to);
+    var days = hourDayCounts(effFrom, to, cover);
     var vals = hourValues(by, days, avg);
     var peak = peakText(vals, by, avg);
     function b(attr, id, label, cur) { return '<button type="button" data-' + attr + '="' + id + '" aria-pressed="' + (cur === id) + '">' + label + "</button>"; }
@@ -781,21 +808,178 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
       (state.chart === "bars" || avg ? legendHTML(by, state.chart === "bars") : "") +
       '<div class="chartwrap">' + hourChartSVG(vals, by, days, { mode: state.chart, avg: avg, width: el.clientWidth, label: (avg ? "Average inspections per day by hour. " : "Inspections by hour of day. ") + peak }) + "</div>" +
       '<p class="peak">' + peak + "</p>" +
-      (avg ? '<p class="fine">Each color is that shift’s own average on the days it works, so the full height of a bar isn’t a daily total. Days are counted from the first recorded inspection, and days when the tracker wasn’t running still count, so averages can read low.</p>' : "") +
+      (avg ? '<p class="fine">Each color is that shift’s own average on the days it works, so the full height of a bar isn’t a daily total. ' + (cover ? "Only time the tracker was running is counted, so downtime doesn’t pull the averages down." : "Days are counted from the first recorded inspection, and days when the tracker wasn’t running still count, so averages can read low.") + "</p>" : "") +
       '<p class="fine">Hours start at 4 AM so each operating day reads left to right without splitting at midnight. Times use your browser’s time zone.</p>';
   }
   var resizeTimer = null;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { if (state.data && state.tab === "hours" && !$("app").classList.contains("hidden")) render(); }, 150);
+    resizeTimer = setTimeout(function () { if (state.data && (state.tab === "hours" || state.tab === "trend") && !$("app").classList.contains("hidden")) render(); }, 150);
   });
 
+  // ---------------------------------------------------------------- shared helpers
+  function median(list) {
+    if (!list.length) return null;
+    var a = list.slice().sort(function (x, y) { return x - y; });
+    var mid = a.length >> 1;
+    return a.length % 2 ? a[mid] : Math.round((a[mid - 1] + a[mid]) / 2);
+  }
+  function fmtDur(sec) {
+    if (sec == null) return "";
+    if (sec < 60) return sec + " s";
+    var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    if (m < 60) return m + " min" + (s ? " " + s + " s" : "");
+    return Math.floor(m / 60) + " h " + (m % 60) + " min";
+  }
+  // generic bar chart: cols = [{ x: axis label, segs: [{ cls, v, tip }] }]
+  function barsSVG(cols, o) {
+    var W = Math.max(300, Math.min(o.width || 760, 1000)), H = 250, L = 46, R = 10, T = 14, B = 36;
+    var n = cols.length, pw = W - L - R, ph = H - T - B, step = pw / n, maxV = 0, i;
+    for (i = 0; i < n; i++) maxV = Math.max(maxV, cols[i].segs.reduce(function (s, g) { return s + g.v; }, 0));
+    var sc = niceScale(maxV, false);
+    function y(v) { return T + ph - (v / sc.max) * ph; }
+    var s = '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + o.label + '">';
+    for (var t = 0; t <= sc.n; t++) {
+      var v = t * sc.step, yy = y(v).toFixed(1);
+      s += '<line class="' + (t === 0 ? "axis" : "grid") + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+      s += '<text class="ylab" x="' + (L - 7) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + v + "</text>";
+    }
+    var bw = Math.min(step * 0.74, 48);
+    for (i = 0; i < n; i++) {
+      var x = (L + i * step + (step - bw) / 2).toFixed(1), acc = 0;
+      for (var z = 0; z < cols[i].segs.length; z++) {
+        var g = cols[i].segs[z];
+        if (!g.v) continue;
+        acc += g.v;
+        s += '<rect class="bar' + (g.cls ? " " + g.cls : "") + '" x="' + x + '" y="' + y(acc).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + ((g.v / sc.max) * ph).toFixed(1) + '"><title>' + g.tip + "</title></rect>";
+      }
+    }
+    var every = [1, 2, 3, 4, 5, 7, 10, 14].filter(function (k) { return k * step >= 46; })[0] || 14;
+    for (i = 0; i < n; i += every) {
+      s += '<text class="xlab" x="' + (L + i * step + step / 2).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle">' + cols[i].x + "</text>";
+    }
+    return s + "</svg>";
+  }
+
+  // ---------------------------------------------------------------- trend over time
+  // midnight of the shift day a moment belongs to (2 AM Tuesday -> Monday)
+  function shiftDayOf(t) {
+    var d = new Date(t);
+    for (var back = 0; back < 2; back++) {
+      var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
+      var list = scheduledOn(day);
+      for (var i = 0; i < list.length; i++) {
+        if (t >= at(day, list[i].start) && t < at(day, list[i].end)) return day.getTime();
+      }
+    }
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  function mondayOf(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); }
+  function shortDate(ms) { var d = new Date(ms); return pad(d.getMonth() + 1) + "/" + pad(d.getDate()); }
+  function trendSection(allTimes, el, from, to, isToday) {
+    var span = isToday ? to - 7 * 86400000 : from; // one day has no trend, so "Today" shows the last 7
+    var weekly = to - span > 31 * 86400000;
+    function keyOf(t) { var d = shiftDayOf(t); return weekly ? mondayOf(d) : d; }
+    var cols = [], index = {}, k1 = keyOf(to);
+    for (var d = new Date(keyOf(span)); d.getTime() <= k1; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (weekly ? 7 : 1))) {
+      index[d.getTime()] = cols.length;
+      cols.push({ key: d.getTime(), counts: { "1st": 0, "2nd": 0, "3rd": 0, out: 0 } });
+    }
+    var total = 0;
+    allTimes.forEach(function (t) {
+      if (t < span || t > to) return;
+      var c = cols[index[keyOf(t)]];
+      if (!c) return;
+      c.counts[classify(t) || "out"]++;
+      total++;
+    });
+    var anyOut = cols.some(function (c) { return c.counts.out > 0; });
+    var chartCols = cols.map(function (c) {
+      var name = weekly ? "Week of " + shortDate(c.key) : DOW[new Date(c.key).getDay()] + " " + shortDate(c.key);
+      var tot = SHIFT_KEYS.reduce(function (s, k) { return s + c.counts[k]; }, 0);
+      return { x: shortDate(c.key), segs: SHIFT_KEYS.map(function (k) {
+        return { cls: "s-" + k, v: c.counts[k], tip: name + ", " + SHIFT_NAMES[k] + ": " + c.counts[k] + " of " + tot + (tot === 1 ? " inspection" : " inspections") };
+      }) };
+    });
+    var unit = weekly ? "week" : "day";
+    return "<h2>Inspections over time</h2>" +
+      '<p class="note">' + (weekly ? "Each bar is one week, Monday to Sunday, split by shift." : "Each bar is one shift day, split by shift.") +
+      (isToday ? " A single day has no trend, so this shows the last 7 days." : "") + "</p>" +
+      legendHTML({ out: [anyOut ? 1 : 0] }, true) +
+      '<div class="chartwrap">' + barsSVG(chartCols, { width: el.clientWidth, label: "Inspections per " + unit + " by shift" }) + "</div>" +
+      (total ? "" : '<p class="peak">No inspections in this period yet.</p>') +
+      '<p class="fine">The first and last bars may cover only part of a ' + unit + ". Bars count inspections the tracker saw, so a low bar can also mean the tracker was off.</p>";
+  }
+
+  // ---------------------------------------------------------------- dashboard-only views
+  function reqTime(r) { // when the request was made = inspection start minus the wait
+    if (!r.start || typeof r.responseSec !== "number") return null;
+    var t = new Date(r.start).getTime() - r.responseSec * 1000;
+    return isNaN(t) ? null : t;
+  }
+  function durCell(med) { return med == null ? '<span class="sub2">no data</span>' : fmtDur(med); }
+  function bigDur(med) {
+    if (med == null) return "–";
+    return med < 90 ? med + "<small>s</small>" : Math.round(med / 60) + "<small>min</small>";
+  }
+  function trackedIntervals() { // every watcher's sessions merged into one list
+    return mergeIntervals(state.data.uptime.map(function (u) { return [u.start.getTime(), u.last.getTime()]; }), 0, Infinity);
+  }
+  function waitSection(rows, width) {
+    var groups = [], i;
+    for (i = 0; i < 24; i++) groups.push([]);
+    rows.forEach(function (r) {
+      if (r.reqTs != null && r.responseSec != null) groups[slotOfHour(new Date(r.reqTs).getHours())].push(r.responseSec);
+    });
+    var head = "<h2>Wait before an inspection starts, by hour requested</h2>" +
+      '<p class="note">The typical wait in seconds (the middle value) between a request and an inspector starting it, grouped by the hour the request was made.</p>';
+    if (!groups.some(function (g) { return g.length; })) return head + '<p class="empty">No wait times recorded in this period yet.</p>';
+    var worst = null;
+    var cols = groups.map(function (g, j) {
+      var m = median(g);
+      if (m != null && g.length >= 3 && (!worst || m > worst.m)) worst = { m: m, j: j };
+      return { x: hourLabel(HOUR_START + j), segs: m == null ? [] : [{ cls: "", v: m,
+        tip: hourRange(j) + ": typical wait " + m + " s (" + mmss(m) + "), from " + g.length + (g.length === 1 ? " request" : " requests") }] };
+    });
+    return head + '<div class="chartwrap">' + barsSVG(cols, { width: width, label: "Typical wait in seconds by hour requested" }) + "</div>" +
+      (worst ? '<p class="peak">Longest typical wait: ' + hourRange(worst.j) + ", about " + worst.m + " s (" + mmss(worst.m) + ").</p>" : "") +
+      '<p class="fine">Hours with only one or two requests can swing a lot, so they are left out of the “longest” line.</p>';
+  }
   function renderHours(now) {
-    var times = inWindow(now).map(function (r) { return r.ts.getTime(); });
+    var rows = inWindow(now);
+    var times = rows.map(function (r) { return r.ts.getTime(); });
     var first = state.data.log.reduce(function (m, r) { return Math.min(m, r.ts.getTime()); }, Infinity);
     var el = $("view-hours");
-    el.innerHTML = hourSection(times, el, windowStart(now), now.getTime(), first);
+    el.innerHTML = hourSection(times, el, windowStart(now), now.getTime(), first, trackedIntervals()) + waitSection(rows, el.clientWidth);
   }
+  function renderTrend(now) {
+    var el = $("view-trend");
+    el.innerHTML = trendSection(state.data.log.map(function (r) { return r.ts.getTime(); }), el, windowStart(now), now.getTime(), state.win === "shift");
+  }
+  function downloadCSV() {
+    if (!state.data) return;
+    var now = new Date();
+    var rows = inWindow(now).slice().sort(function (a, b) { return a.ts - b.ts; });
+    function cell(v) {
+      var t = String(v == null ? "" : v);
+      if (/^[=+\-@]/.test(t)) t = "'" + t; // keep spreadsheets from reading text as a formula
+      return '"' + t.replace(/"/g, '""') + '"';
+    }
+    function stamp(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+    var lines = ["completed_at,inspector,work_center,shift,wait_sec,duration_sec"];
+    rows.forEach(function (r) {
+      lines.push([stamp(r.ts), r.inspector, r.workCenter, classify(r.ts.getTime()) || "outside", r.responseSec, r.durationSec].map(cell).join(","));
+    });
+    var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "inspections_" + (state.win === "shift" ? "today" : state.win + "days") + "_" + stamp(now).slice(0, 10) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
 
   // ---------------------------------------------------------------- events
   document.addEventListener("click", function (ev) {
@@ -809,6 +993,7 @@ td .sub2 { display: block; color: var(--steel); font-size: 12px; line-height: 1.
     if (ms) { state.measure = ms.getAttribute("data-measure"); render(); return; }
   });
   $("refresh").addEventListener("click", load);
+  $("csv").addEventListener("click", downloadCSV);
   $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
   function connect() {
     var v = $("keyinput").value.trim();
