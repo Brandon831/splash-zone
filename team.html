@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Team inspections</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #EEF1F4;
+  --ink: #14202E;
+  --steel: #566678;
+  --rule: #CBD3DB;
+  --signal: #1F5FA8;
+  --good: #1E8A4C;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10161D;
+    --ink: #E6EBF0;
+    --steel: #9AA9B8;
+    --rule: #2B3744;
+    --signal: #6FA8E6;
+    --good: #4CC38A;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.hidden { display: none !important; }
+.page { max-width: 1040px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 48px) 72px; }
+header { padding: 40px 0 8px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 24px; flex-wrap: wrap; }
+h1 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: clamp(32px, 5vw, 46px); line-height: 1.05; margin: 0; }
+.sub { margin: 6px 0 0; color: var(--steel); font-size: 16px; }
+.meta { font-size: 13px; color: var(--steel); text-align: right; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button.link { background: none; border: 0; padding: 0 0 0 10px; text-decoration: underline; font-size: 13px; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+.banner { margin: 16px 0 0; padding: 10px 14px; border-left: 4px solid var(--steel); background: var(--rule); font-size: 15px; }
+
+.picker { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 24px 0 4px; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 3px; overflow: hidden; flex-wrap: wrap; }
+.seg button { background: none; border: 0; padding: 7px 14px; font-weight: 500; font-size: 15px; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.winlabel { color: var(--steel); font-size: 14px; }
+
+.shifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 28px; border-top: 2px solid var(--ink); }
+.shift { padding: 20px 20px 26px; border-left: 1px solid var(--rule); }
+.shift:first-child { border-left: 0; padding-left: 0; }
+.sname { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 28px; line-height: 1.1; }
+.shours { color: var(--steel); font-size: 15px; margin-top: 2px; }
+.snum { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: clamp(64px, 11vw, 108px); line-height: 1; margin-top: 14px; font-variant-numeric: tabular-nums; }
+.snum.na { font-size: 26px; font-weight: 600; color: var(--steel); padding: 28px 0 22px; }
+.slabel { color: var(--steel); font-size: 15px; }
+
+.total { margin: 0; padding: 16px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 18px; }
+.total strong { font-family: "Barlow Condensed", "Barlow", sans-serif; font-size: 30px; font-variant-numeric: tabular-nums; margin-left: 6px; }
+.fine { color: var(--steel); font-size: 14px; max-width: 66ch; margin: 14px 0 0; }
+.status { display: flex; align-items: center; gap: 8px; margin-top: 22px; font-size: 15px; color: var(--steel); }
+.dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--steel); flex: none; }
+.status.on .dot { background: var(--good); border-color: var(--good); }
+
+.gate { max-width: 460px; margin: 56px 0; }
+.gate h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 26px; margin: 0 0 6px; }
+.note { color: var(--steel); font-size: 14px; margin: 0 0 12px; }
+.gate input { width: 100%; font: inherit; padding: 10px 12px; margin: 10px 0; border: 1.5px solid var(--ink); border-radius: 3px; background: transparent; color: var(--ink); }
+.gate .go { background: var(--ink); color: var(--paper); border: 0; padding: 10px 20px; font-weight: 600; border-radius: 3px; }
+.gate .err { margin: 6px 0 0; font-weight: 500; }
+
+@media (max-width: 760px) {
+  .shifts { grid-template-columns: 1fr; }
+  .shift, .shift:first-child { border-left: 0; padding-left: 0; border-bottom: 1px solid var(--rule); }
+  .meta { text-align: left; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Team inspections</h1>
+      <p class="sub">Completed inspections, by shift.</p>
+    </div>
+    <div class="meta"><span id="updated">Not loaded yet</span><button id="refresh" class="link" type="button">Refresh</button><button id="signout" class="link hidden" type="button">Change key</button></div>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <section id="gate" class="gate hidden">
+    <h2>Enter the team access key</h2>
+    <p class="note">Ask the person who set up this page for the key. It is saved in this browser only.</p>
+    <input id="keyinput" type="password" autocomplete="off" placeholder="Access key" aria-label="Access key">
+    <button id="connect" class="go" type="button">Open</button>
+    <p id="gateErr" class="err hidden"></p>
+  </section>
+
+  <main id="app" class="hidden">
+    <div class="picker">
+      <div class="seg" id="seg" role="group" aria-label="Time period"></div>
+      <span class="winlabel" id="winlabel"></span>
+    </div>
+    <div class="shifts" id="shifts"></div>
+    <p class="total" id="total"></p>
+    <p class="fine">Shifts run on different days and for different lengths, so these totals aren’t meant to be compared with one another. Counts include inspections the tracker saw being finished.</p>
+    <div class="status" id="status"></div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Set ENDPOINT_URL once before publishing: the same Apps Script web app URL
+  // used by the other pages. The data is only returned with the team key.
+  var CONFIG = {
+    ENDPOINT_URL: "https://script.google.com/macros/s/AKfycbxnVQ4LzOLfoVu6-JNOFsn7paOV8hHbgrc9M_U3s2Jmeat7my-RtId6JhwzPd2Bc5w36A/exec",
+    DAYS: 95,
+    REFRESH_SEC: 120
+  };
+
+  // Shift schedule, minutes from midnight. A shift's end may pass 1440 when it
+  // runs into the next morning (that completion still belongs to the shift
+  // that started the day before). Days: 1 = Monday ... 7 = Sunday. Evaluated
+  // in the viewer's browser time zone.
+  var SHIFTS = [
+    { id: "1st", name: "1st shift", days: [1, 2, 3, 4], start: 420,  end: 1050, hours: "Mon to Thu, 7:00 AM to 5:30 PM" },
+    { id: "2nd", name: "2nd shift", days: [1, 2, 3, 4], start: 1050, end: 1680, hours: "Mon to Thu, 5:30 PM to 4:00 AM" },
+    { id: "3rd", name: "3rd shift", days: [5, 6, 7],    start: 360,  end: 1110, hours: "Fri to Sun, 6:00 AM to 6:30 PM" }
+  ];
+  var KEY_STORE = "insp_team_key_v1";
+  var WINDOWS = [
+    { id: "shift", label: "Today" },
+    { id: "7", label: "7 days", days: 7 },
+    { id: "30", label: "30 days", days: 30 },
+    { id: "90", label: "90 days", days: 90 }
+  ];
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var state = { data: null, win: "shift", error: "", loadedAt: null };
+
+  function $(id) { return document.getElementById(id); }
+  function getKey() { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } }
+  function setKey(k) { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) {} }
+  function configured() { return CONFIG.ENDPOINT_URL.indexOf("https://") === 0 && CONFIG.ENDPOINT_URL.indexOf("PASTE_") === -1; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function fmtTime(d) { return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function fmtDateTime(d) { return DOW[d.getDay()] + " " + pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + fmtTime(d); }
+  function isoDow(day) { return ((day.getDay() + 6) % 7) + 1; }
+  function at(day, minutes) { return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes).getTime(); }
+
+  // ----- shifts
+  function scheduledOn(day) { var iso = isoDow(day); return SHIFTS.filter(function (s) { return s.days.indexOf(iso) !== -1; }); }
+
+  // which shift does a completion time belong to? (null = outside scheduled hours)
+  function classify(t) {
+    var d = new Date(t);
+    for (var back = 0; back < 2; back++) {
+      var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
+      var list = scheduledOn(day);
+      for (var i = 0; i < list.length; i++) {
+        if (t >= at(day, list[i].start) && t < at(day, list[i].end)) return list[i].id;
+      }
+    }
+    return null;
+  }
+
+  // the shift day we are "in": today's date once its first shift has begun, else yesterday's
+  function currentShiftDay(now) {
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var list = scheduledOn(today);
+    var first = Math.min.apply(null, list.map(function (s) { return s.start; }));
+    if (at(today, first) <= now.getTime()) return today;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  }
+  function windowInfo(now) {
+    if (state.win === "shift") {
+      var day = currentShiftDay(now);
+      var list = scheduledOn(day);
+      var first = Math.min.apply(null, list.map(function (s) { return s.start; }));
+      return { start: at(day, first), scheduled: list.map(function (s) { return s.id; }), label: "Since " + fmtDateTime(new Date(at(day, first))) + ", when today’s first shift began" };
+    }
+    var w = WINDOWS.filter(function (x) { return x.id === state.win; })[0];
+    var start = now.getTime() - w.days * 86400000;
+    return { start: start, scheduled: null, label: "Since " + fmtDateTime(new Date(start)) };
+  }
+
+  // ----- data
+  function load() {
+    if (!configured()) { showGate("This page isn’t connected yet. Set ENDPOINT_URL at the top of the script in team.html."); return; }
+    var key = getKey();
+    if (!key) { showGate(""); return; }
+    $("refresh").disabled = true;
+    $("refresh").textContent = "Refreshing";
+    var url = CONFIG.ENDPOINT_URL + (CONFIG.ENDPOINT_URL.indexOf("?") > -1 ? "&" : "?") +
+      "action=team&days=" + CONFIG.DAYS + "&key=" + encodeURIComponent(key);
+    fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("the server answered " + res.status);
+      return res.json();
+    }).then(function (out) {
+      if (!out.ok) {
+        if (out.error === "bad key") { setKey(""); showGate("That key wasn’t accepted. Check it and try again."); return; }
+        if (out.error === "not configured") { showGate("This page hasn’t been set up on the Sheet yet."); return; }
+        throw new Error(out.error || "the data source returned an error");
+      }
+      state.data = {
+        times: (out.completions || []).map(function (s) { return new Date(s).getTime(); }).filter(function (t) { return !isNaN(t); }),
+        live: !!out.trackerLive
+      };
+      state.loadedAt = new Date();
+      state.error = "";
+      showApp();
+      render();
+    }).catch(function (err) {
+      state.error = "Couldn’t load the latest numbers (" + err.message + "). " + (state.data ? "Showing what was loaded earlier." : "Check your connection and refresh.");
+      if (getKey()) showApp();
+      render();
+    }).finally(function () {
+      $("refresh").disabled = false;
+      $("refresh").textContent = "Refresh";
+    });
+  }
+
+  // ----- views
+  function showGate(msg) {
+    $("app").classList.add("hidden");
+    $("gate").classList.remove("hidden");
+    $("signout").classList.add("hidden");
+    var e = $("gateErr");
+    if (msg) { e.textContent = msg; e.classList.remove("hidden"); } else { e.classList.add("hidden"); }
+    $("updated").textContent = "Not connected";
+  }
+  function showApp() {
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("signout").classList.remove("hidden");
+  }
+
+  function render() {
+    var banner = $("banner");
+    if (state.error) { banner.textContent = state.error; banner.classList.remove("hidden"); } else { banner.classList.add("hidden"); }
+    if (!state.data) return;
+    var now = new Date();
+    $("updated").textContent = "Updated " + fmtTime(state.loadedAt);
+
+    $("seg").innerHTML = WINDOWS.map(function (w) {
+      return '<button type="button" data-win="' + w.id + '" aria-pressed="' + (w.id === state.win) + '">' + w.label + "</button>";
+    }).join("");
+    var info = windowInfo(now);
+    $("winlabel").textContent = info.label;
+
+    var counts = { "1st": 0, "2nd": 0, "3rd": 0 }, outside = 0, all = 0;
+    state.data.times.forEach(function (t) {
+      if (t < info.start) return;
+      all++;
+      var id = classify(t);
+      if (id) counts[id]++; else outside++;
+    });
+
+    $("shifts").innerHTML = SHIFTS.map(function (s) {
+      var off = info.scheduled && info.scheduled.indexOf(s.id) === -1;
+      return '<div class="shift"><div class="sname">' + s.name + '</div><div class="shours">' + s.hours + "</div>" +
+        (off ? '<div class="snum na">Not scheduled today</div>'
+             : '<div class="snum">' + counts[s.id] + '</div><div class="slabel">' + (counts[s.id] === 1 ? "inspection completed" : "inspections completed") + "</div>") +
+        "</div>";
+    }).join("");
+
+    $("total").innerHTML = "All inspections in this period:<strong>" + all + "</strong>" +
+      (outside ? ' <span style="color:var(--steel);font-size:14px">(' + outside + " finished outside scheduled shift hours and aren’t listed under a shift.)</span>" : "");
+
+    var st = $("status");
+    st.className = "status" + (state.data.live ? " on" : "");
+    st.innerHTML = '<span class="dot"></span><span>' + (state.data.live
+      ? "The tracker is running."
+      : "The tracker isn’t running right now, so inspections finishing now aren’t being counted until it’s back.") + "</span>";
+  }
+
+  document.addEventListener("click", function (ev) {
+    var w = ev.target.closest("[data-win]");
+    if (w) { state.win = w.getAttribute("data-win"); render(); }
+  });
+  $("refresh").addEventListener("click", load);
+  $("signout").addEventListener("click", function () { setKey(""); state.data = null; showGate(""); });
+  function connect() {
+    var v = $("keyinput").value.trim();
+    if (!v) return;
+    setKey(v);
+    $("keyinput").value = "";
+    load();
+  }
+  $("connect").addEventListener("click", connect);
+  $("keyinput").addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
+  setInterval(function () { if (!document.hidden && getKey() && configured()) load(); }, CONFIG.REFRESH_SEC * 1000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && state.loadedAt && Date.now() - state.loadedAt.getTime() > 60000) load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
